@@ -270,8 +270,8 @@ function drawSettings(){
   <div class="ht"><b>SMS reminders</b><small>${smsOn?"Get a text before every task.":"Get a text even when your browser is closed."}</small></div>
   <button class="btn2 ${smsOn?"on":"pri2"}" data-a="smstoggle" aria-pressed="${smsOn}">${smsOn?"On ✓":"Enable"}</button>
   <div class="lead"><span>Remind me</span><div class="chips">${leadChips}</div></div>
-  <label class="smsphone" for="smsphone">Phone number<div class="phone-row"><span class="phone-icon">☎</span><input id="smsphone" type="tel" inputmode="tel" autocomplete="tel" value="${esc(st().phone||"")}" placeholder="+63 9XX XXX XXXX"><div class="test-actions"><button type="button" class="test-sms" data-a="smstest"><span>Send test</span></button><small id="sms-test-status" class="test-status" aria-live="polite"></small></div></div></label>
-  <div class="sms-foot"><span><i></i><b id="smsstate">${smsOn?"Connected":"Not connected"}</b></span></div>
+  <div class="sms-phone"><label for="smsphone">Phone number</label><div class="pfield"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2A19.8 19.8 0 0 1 11.19 18a19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 1.1 3.18 2 2 0 0 1 3.09 1h3a2 2 0 0 1 2 1.72c.12.9.33 1.78.62 2.62a2 2 0 0 1-.45 2.11L7.03 8.68a16 16 0 0 0 6.29 6.29l1.23-1.23a2 2 0 0 1 2.11-.45c.84.29 1.72.5 2.62.62A2 2 0 0 1 22 16.92z"/></svg><input id="smsphone" type="tel" inputmode="tel" autocomplete="tel" value="${esc(st().phone||"")}" placeholder="+63 9XX XXX XXXX"><button type="button" class="test-sms" data-a="smstest"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3L10 14M21 3l-7 18-4-7-7-4z"/></svg><span>Send test</span></button></div></div>
+  <div class="sms-foot"><span class="conn ${smsOn?"":"off"}"><i></i><b id="smsstate">${smsOn?"Connected":"Not connected"}</b></span><small id="sms-test-status" class="test-status" aria-live="polite"></small></div>
  </div>`;
  api("/sms/status").then(r=>{if(r.ok){const s=$("#smsstate");if(s)s.textContent=r.connected?"Connected":"Not connected"}}).catch(()=>{});
 }
