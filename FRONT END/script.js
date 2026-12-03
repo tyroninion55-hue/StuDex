@@ -20,7 +20,7 @@ async function syncSave(){
  catch(e){if(e.status===409){try{const r=await api.call("/data");D=r.data||D;serverVersion=r.version||0;draw();await syncSave()}catch(_){} }}
  finally{saveBusy=false;if(saveQueued){saveQueued=false;syncSave()}}
 }
-const $=s=>document.querySelector(s),root=$("#root"),dlg=$("#df"),menu=$("#menu");
+const $=s=>document.querySelector(s),root=$("#root"),dlg=$("#dlg"),df=$("#df"),menu=$("#menu");
 const pad=n=>String(n).padStart(2,"0"),iso=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
 const pd=s=>{const[a,b,c]=s.split("-").map(Number);return new Date(a,b-1,c)};
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
