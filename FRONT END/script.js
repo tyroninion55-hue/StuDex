@@ -265,7 +265,7 @@ function drawSettings(){
   <div class="ht"><b>SMS reminders</b><small>${smsOn?"Get a text before every task.":"Get a text even when your browser is closed."}</small></div>
   <button class="btn2 ${smsOn?"on":"pri2"}" data-a="smstoggle" aria-pressed="${smsOn}">${smsOn?"On ✓":"Enable"}</button>
   <div class="lead"><span>Remind me</span><div class="chips">${leadChips}</div></div>
-  <label class="smsphone" for="smsphone">Phone number<div class="phone-row"><span class="phone-icon">☎</span><input id="smsphone" type="tel" inputmode="tel" autocomplete="tel" value="${esc(st().phone||"")}" placeholder="+63 9XX XXX XXXX"><button type="button" class="test-sms" data-a="smstest"><span>Send test</span></button></div></label>
+  <label class="smsphone" for="smsphone">Phone number<div class="phone-row"><span class="phone-icon">☎</span><input id="smsphone" type="tel" inputmode="tel" autocomplete="tel" value="${esc(st().phone||"")}" placeholder="+63 9XX XXX XXXX"><div class="test-actions"><button type="button" class="test-sms" data-a="smstest"><span>Send test</span></button><small id="sms-test-status" class="test-status" aria-live="polite"></small></div></div></label>
   <div class="sms-foot"><span><i></i><b id="smsstate">${smsOn?"Connected":"Not connected"}</b></span></div>
  </div>`;
 }
@@ -301,8 +301,9 @@ function openTask(id,pre={}){
  <label>Status<select name="status">${[["todo","To do"],["ongoing","Ongoing"],["done","Done"]].map(([v,l])=>`<option value="${v}" ${t.status===v?"selected":""}>${l}</option>`).join("")}</select></label></div>
  <div class="two"><label>Date<input type="date" name="date" required value="${t.date}"></label><label>Time<input type="time" name="time" required value="${t.time}"></label></div>
  <label>Notes<textarea name="notes" rows="3">${esc(t.notes)}</textarea></label>
- <div class="acts">${id?`<button type="button" class="x" data-a="deltask" data-id="${id}">Delete</button>`:""}<button type="button" class="g" data-a="close">Cancel</button><button type="button" class="p" data-a="saveitem">Save</button></div>`;
+ <div class="acts">${id?`<button type="button" class="x" data-a="deltask" data-id="${id}">Delete</button>`:""}<button type="button" class="g" data-a="close">Cancel</button><button type="button" class="p" id="save-dialog-item">Save</button></div>`;
  dlg.showModal();
+ $("#save-dialog-item")?.addEventListener("click",saveDialog);
 }
 function openEntry(id){
  const e=id?D.entries.find(x=>x.id===id):{title:"",text:"",date:sel};
@@ -311,8 +312,9 @@ function openEntry(id){
  <label>Title<input name="title" required value="${esc(e.title)}" placeholder="Note or assignment"></label>
  <label>Date<input type="date" name="date" required value="${e.date}"></label>
  <label>Details<textarea name="text" rows="3">${esc(e.text)}</textarea></label>
- <div class="acts">${id?`<button type="button" class="x" data-a="delent" data-id="${id}">Delete</button>`:""}<button type="button" class="g" data-a="close">Cancel</button><button type="button" class="p" data-a="saveitem">Save</button></div>`;
+ <div class="acts">${id?`<button type="button" class="x" data-a="delent" data-id="${id}">Delete</button>`:""}<button type="button" class="g" data-a="close">Cancel</button><button type="button" class="p" id="save-dialog-item">Save</button></div>`;
  dlg.showModal();
+ $("#save-dialog-item")?.addEventListener("click",saveDialog);
 }
 function saveDialog(){
  if(!D||df.dataset.k==="sms")return;
@@ -403,7 +405,7 @@ document.addEventListener("click",async ev=>{
   case"alerts":await toggleAlerts();break;
   case"lead":st().lead=+el.dataset.v;save();drawSettings();remindCheck();break;
   case"smstoggle":{const phone=(($("#smsphone")?.value)||"").replace(/[\s()-]/g," ");if(!/^\+[0-9]{8,15}$/.test(phone))return toast("Enter a phone number in international format, like +639171234567.","err");const S=st();S.phone=phone;S.sms=!S.sms;S.tz=Intl.DateTimeFormat().resolvedOptions().timeZone;save();drawSettings();toast(S.sms?"SMS reminders enabled.":"SMS reminders disabled.",S.sms?"ok":"");break}
-  case"smstest":{const phone=(($("#smsphone")?.value)||"").replace(/[\s()-]/g,"");if(!/^\+[0-9]{8,15}$/.test(phone))return toast("Enter a valid international phone number first.","err");const S=st();S.phone=phone;S.tz=Intl.DateTimeFormat().resolvedOptions().timeZone;save();try{await api.call("/sms/test","POST",{});toast("Test SMS sent.","ok")}catch(e){toast(e.message,"err")};break}
+  case"smstest":{const phone=(($("#smsphone")?.value)||"").replace(/[\s()-]/g,"");const button=el.closest(".test-actions")?.querySelector(".test-sms"),status=$("#sms-test-status");if(!/^\+[0-9]{8,15}$/.test(phone)){if(status){status.textContent="Enter a valid phone number.";status.className="test-status err"}return toast("Enter a valid international phone number first.","err")}const S=st();S.phone=phone;S.tz=Intl.DateTimeFormat().resolvedOptions().timeZone;save();if(button){button.disabled=true;button.textContent="Sending…"}try{await api.call("/sms/test","POST",{});if(button){button.classList.add("sent");button.textContent="Sent ✓"}if(status){status.textContent="Test SMS sent successfully.";status.className="test-status ok"}toast("Test SMS sent.","ok")}catch(e){if(button){button.classList.remove("sent");button.textContent="Send test"}if(status){status.textContent=e.message||"Couldn’t send test SMS.";status.className="test-status err"}toast(e.message||"TextBee could not send the test SMS.","err")}finally{if(button)button.disabled=false};break}
   case"ics":exportICS();break;
   case"back":view="day";pf=null;draw();break;
   case"proj":pf=el.dataset.p;draw();break;

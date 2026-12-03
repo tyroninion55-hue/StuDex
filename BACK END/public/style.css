@@ -288,13 +288,4 @@ dialog::backdrop{background:#000a;backdrop-filter:blur(4px)}
 @media (prefers-reduced-motion:reduce){.panel,.task,.addt,.pri,.ib{transition:none}.panel:hover,.task:hover,.ib:hover{transform:none}}
 :root[data-theme="light"] .panel{background:var(--panel);border-color:var(--line);box-shadow:0 1px 2px #1a151114,0 12px 28px -10px #1a151126}
 @media (prefers-color-scheme:light){:root:not([data-theme="dark"]) .panel{background:var(--panel);border-color:var(--line);box-shadow:0 1px 2px #1a151114,0 12px 28px -10px #1a151126}}
-
-.smsr{position:relative;display:grid;grid-template-columns:auto 1fr auto;gap:4px 14px;align-items:center;padding:16px;border-radius:16px;border:1px solid color-mix(in srgb,var(--or) 42%,var(--line));background:linear-gradient(135deg,color-mix(in srgb,var(--or) 12%,var(--p2)),var(--p2) 72%);overflow:hidden}
-.smsr.live{border-color:color-mix(in srgb,var(--or) 55%,var(--line))}.smsr>.ic{background:var(--or);color:var(--onor)}.smsr>.btn2{position:relative;z-index:1}
-.smsphone{grid-column:1/-1;display:grid;gap:7px;margin-top:8px;padding-top:12px;border-top:1px dashed var(--line);font-size:12px;font-weight:700;color:var(--mut)}
-.phone-row{display:grid;grid-template-columns:24px 1fr auto;align-items:center;gap:8px}.phone-icon{width:24px;height:24px;display:grid;place-items:center;color:var(--mut);font-size:16px}
-.phone-row input{height:42px;background:var(--p2)!important;border:1px solid var(--line)!important;border-radius:8px;padding:0 12px!important;font-size:13px;width:100%}
-.test-sms{min-width:118px;height:42px;padding:0 12px;justify-content:center;white-space:nowrap;line-height:1}.test-sms span{font-size:12px;line-height:1}
-.sms-foot{justify-content:flex-start}
-.sms-foot>span{display:flex;align-items:center;gap:8px}.sms-foot>span i{width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 3px color-mix(in srgb,var(--ok) 18%,transparent)}.sms-foot>span b{color:var(--ok)}.sms-foot small{color:var(--mut)}
-@media(max-width:600px){.smsr{grid-template-columns:auto 1fr}.smsr>.btn2{grid-column:1/-1}.phone-row{grid-template-columns:24px 1fr}.test-sms{grid-column:1/-1;justify-content:center}.sms-foot{margin-top:4px}}
+.test-actions{display:flex;align-items:center;gap:8px;min-width:118px}.test-status{max-width:150px;font-size:11px;line-height:1.25}.test-status.ok{color:var(--ok)}.test-status.err{color:#F25C5C}.test-sms.sent{color:var(--ok);border-color:var(--ok);background:color-mix(in srgb,var(--ok) 10%,transparent)}
