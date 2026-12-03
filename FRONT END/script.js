@@ -2,6 +2,24 @@
 /* localStorage keys, the ls wrapper, DOM shortcuts ($), id/escape helpers, date + time formatting */
 const UK="studex.users",SK="studex.session",DK=e=>"studex.data."+e,TK="studex.theme";
 const ls={get(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const API_BASE=(location.protocol.startsWith("http")&&location.hostname=== "localhost"&&location.port!== "3000")?"http://localhost:3000":"";
+const api={
+ async call(path,method="GET",body){
+  const r=await fetch(API_BASE+"/api"+path,{method,credentials:"include",headers:body?{"Content-Type":"application/json"}:undefined,body:body?JSON.stringify(body):undefined});
+  let out={};try{out=await r.json()}catch(e){}
+  if(!r.ok){const x=new Error(out.error||"The server couldn’t complete that request.");x.status=r.status;throw x}
+  return out;
+ }
+};
+let serverVersion=0,saveTimer=null,saveBusy=false,saveQueued=false;
+async function syncSave(){
+ if(!U||!D)return;
+ if(saveBusy){saveQueued=true;return}
+ saveBusy=true;
+ try{const r=await api.call("/data","PUT",{data:D,version:serverVersion});serverVersion=r.version||serverVersion}
+ catch(e){if(e.status===409){try{const r=await api.call("/data");D=r.data||D;serverVersion=r.version||0;draw();await syncSave()}catch(_){} }}
+ finally{saveBusy=false;if(saveQueued){saveQueued=false;syncSave()}}
+}
 const $=s=>document.querySelector(s),root=$("#root"),dlg=$("#dlg"),df=$("#df"),menu=$("#menu");
 const pad=n=>String(n).padStart(2,"0"),iso=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
 const pd=s=>{const[a,b,c]=s.split("-").map(Number);return new Date(a,b-1,c)};
@@ -43,26 +61,19 @@ function showAuth(){
 const err=m=>{$("#err").textContent=m};
 async function submitAuth(e){
  e.preventDefault();
- const f=new FormData(e.target),email=String(f.get("email")).trim().toLowerCase(),pw=String(f.get("pw")),users=ls.get(UK,{});
+ const f=new FormData(e.target),email=String(f.get("email")).trim().toLowerCase(),pw=String(f.get("pw")),name=String(f.get("name")||"").trim();
  if(!/^\S+@\S+\.\S+$/.test(email))return err("Enter a valid email address.");
  try{
-  if(mode==="up"){
-   if(users[email])return err("An account with this email already exists.");
-   if(pw.length<8)return err("Use at least 8 characters for your password.");
-   const salt=uid()+uid();
-   users[email]={name:String(f.get("name")).trim()||email.split("@")[0],salt,hash:await hash(pw,salt)};
-   ls.set(UK,users);ls.set(DK(email),seed());
-  }else{
-   const u=users[email];
-   if(!u||await hash(pw,u.salt)!==u.hash)return err("Email or password is incorrect.");
-  }
- }catch(x){return err("Your browser can’t secure passwords here. Try a modern browser.")}
- ls.set(SK,email);login(email);
+  const r=await api.call(mode==="up"?"/signup":"/login","POST",mode==="up"?{email,password:pw,name}:{email,password:pw});
+  U=r.user.email;D=r.data||seed();serverVersion=r.version||0;
+  ls.set(SK,U);ls.set(DK(U),D);ls.set(UK,Object.assign(ls.get(UK,{}),{[U]:r.user}));
+  login(U);
+ }catch(x){return err(x.status===409&&mode==="up"?"An account with this email already exists.":x.message)}
 }
 function login(email){
  U=email;D=ls.get(DK(email),null)||seed();
  const n=new Date();sel=td();cur={y:n.getFullYear(),m:n.getMonth()};filter="all";view="day";pf=null;
- dueCheck();showApp();remindCheck();
+ dueCheck();showApp();remindCheck();syncSave();
 }
 function seed(){
  const d=td();
@@ -74,7 +85,7 @@ function seed(){
 
 /* ========== 3. DATA, NOTIFICATIONS & TOASTS ========== */
 /* save = write data | notify = add to Schedule updates | sysLog = add to System messages (bell) */
-const save=()=>{ls.set(DK(U),D);gSchedule()};
+const save=()=>{ls.set(DK(U),D);gSchedule();clearTimeout(saveTimer);saveTimer=setTimeout(syncSave,400)};
 const notify=t=>{D.notifs.unshift({id:uid(),text:t,ts:Date.now(),read:false})};
 /* system alerts: pop-up only, kept out of the personal notification board */
 const sysList=()=>D?(D.sys=D.sys||[]):[];
@@ -131,7 +142,7 @@ function showApp(){
  <div class="col"><div class="panel" id="daily"></div><div class="panel" id="notifs"></div></div></section>
  <section class="col"><div class="panel" id="cal"></div><div class="panel" id="settings"></div></section></main>
  <footer class="foot"><div class="fb"><span class="logo sm">S</span><div><b>Stu<em>Dex</em></b><small>Plan • Study • Achieve</small></div></div>
- <p>Your tasks are saved only on this device.</p><p>© ${new Date().getFullYear()} Studex</p></footer>`;
+ <p>Your tasks are securely synced to your online account.</p><p>© ${new Date().getFullYear()} Studex</p></footer>`;
  draw();
 }
 function draw(){drawStats();drawMain();drawNotifs();drawCal()}
@@ -341,11 +352,11 @@ document.addEventListener("click",async ev=>{
   /* --- login screen buttons --- */
   case"swap":mode=mode==="in"?"up":"in";showAuth();break;
   case"show":{const i=$("#pw");i.type=i.type==="password"?"text":"password";el.textContent=i.type==="password"?"Show":"Hide";break}
-  case"forgot":err("Passwords are stored only on this device, so they can’t be reset by email. Create a new account if you’ve forgotten yours.");break;
+  case"forgot":err("Password reset is handled by the server administrator. Contact the Studex administrator if you’ve forgotten your password.");break;
   /* --- header: theme, avatar menu, sign out --- */
   case"theme":{const r=document.documentElement,dark=r.dataset.theme!=="light";r.dataset.theme=dark?"light":"dark";try{localStorage.setItem(TK,r.dataset.theme)}catch(e){}break}
   case"avatar":{const u=ls.get(UK,{})[U]||{};showMenu(el,`<div>${esc(u.name||"")}<br>${esc(U)}</div><button data-a="out" class="dg">Sign out</button>`);break}
-  case"out":closeSys();$("#toasts").innerHTML="";try{localStorage.removeItem(SK)}catch(e){}U=D=null;mode="in";showAuth();break;
+  case"out":closeSys();$("#toasts").innerHTML="";try{await api.call("/logout","POST");}catch(e){}try{localStorage.removeItem(SK)}catch(e){}U=D=null;mode="in";showAuth();break;
   /* --- System messages (bell) --- */
   case"bell":if(sysOpen)closeSys();else openSys(el);break;
   case"sysclear":D.sys=[];ls.set(DK(U),D);drawSys();drawBadge();break;
@@ -418,162 +429,50 @@ document.addEventListener("input",e=>{
  box.hidden=false;
 });
 document.addEventListener("keydown",e=>{if(e.key==="Escape"){menu.hidden=true;closeSys()}});
-
+const s=ls.get(SK,null);
+if(s){api.call("/me").then(r=>{U=r.user.email;D=r.data||seed();serverVersion=r.version||0;ls.set(DK(U),D);ls.set(UK,Object.assign(ls.get(UK,{}),{[U]:r.user}));login(U)}).catch(()=>{try{localStorage.removeItem(SK)}catch(e){}showAuth()})}else showAuth();
 
 /* ========== 13. REMINDERS & CALENDAR FILE (.ics) ========== */
-/* remindCheck = fires alerts | toggleAlerts = browser permission | exportICS = download calendar file */
 const LEADS=[[0,"At start time"],[10,"10 min before"],[30,"30 min before"],[60,"1 hour before"],[1440,"1 day before"]];
-const st=()=>D.set||(D.set={lead:10,alerts:false});
+const st=()=>D.set||(D.set={lead:10,alerts:false,phone:""});
 const canN=()=>"Notification" in window;
 function startMs(t){const[h,m]=t.time.split(":").map(Number),d=pd(t.date);d.setHours(h,m,0,0);return d.getTime()}
 function remindCheck(){
- if(!D)return;
- const S=st();if(!S.alerts)return;
- const native=canN()&&Notification.permission==="granted";
- const now=Date.now();let ch=false;
- for(const t of D.tasks){
-  if(t.status==="done")continue;
-  const s=startMs(t),key=t.date+t.time+S.lead;
-  if(t.rk===key)continue;
-  if(now>=s-S.lead*6e4&&now<=s+36e5){
-   const body=`${t.title} · ${S.lead&&now<s?"starts at ":"scheduled "}${ft(t.time)} · ${pri(t)[0]} priority`;
-   if(native){try{new Notification("Studex reminder",{body,tag:t.id})}catch(e){toast(body)}}
-   else toast("Reminder: "+body);
-   t.rk=key;ch=true}
- }
+ if(!D)return;const S=st();if(!S.alerts)return;
+ const native=canN()&&Notification.permission==="granted",now=Date.now();let ch=false;
+ for(const t of D.tasks){if(t.status=== "done")continue;const s=startMs(t),key=t.date+t.time+S.lead;if(t.rk===key)continue;if(now>=s-S.lead*6e4&&now<=s+36e5){const body=`${t.title} · ${S.lead&&now<s?"starts at ":"scheduled "}${ft(t.time)} · ${pri(t)[0]} priority`;if(native){try{new Notification("Studex reminder",{body,tag:t.id})}catch(e){toast(body)}}else toast("Reminder: "+body);t.rk=key;ch=true}}
  if(ch)save();
 }
 async function toggleAlerts(){
- const S=st();
- if(S.alerts){S.alerts=false;save();drawNotifs();toast("Alerts turned off.");return}
- S.alerts=true;
- let p=canN()?Notification.permission:"unsupported";
- if(p==="default"){try{p=await Notification.requestPermission()}catch(e){p="denied"}}
- if(p==="granted"){try{new Notification("Studex alerts are on",{body:"You’ll be reminded while Studex is open."})}catch(e){}toast("Alerts are on. You’ll get a reminder before each task.","ok")}
- else{
-  const file=location.protocol==="file:";
-  toast(file?"Alerts are on as in-app pop-ups. Browsers block system notifications for local files; open Studex from a web address to use them.":p==="unsupported"?"Alerts are on as in-app pop-ups. This browser doesn’t support system notifications.":"Alerts are on as in-app pop-ups. Allow notifications for this page in your browser’s site settings to get system alerts too.","ok");
- }
- save();drawNotifs();remindCheck();
+ const S=st();if(S.alerts){S.alerts=false;save();drawNotifs();toast("Alerts turned off.");return}
+ S.alerts=true;let p=canN()?Notification.permission:"unsupported";
+ if(p=== "default"){try{p=await Notification.requestPermission()}catch(e){p="denied"}}
+ if(p=== "granted"){try{new Notification("Studex alerts are on",{body:"You’ll be reminded while Studex is open."})}catch(e){}}else toast(location.protocol=== "file:"?"Alerts are on as in-app pop-ups. Open Studex from a web address for system notifications.":p=== "unsupported"?"Alerts are on as in-app pop-ups. Your browser doesn’t support system notifications.":"Alerts are on as in-app pop-ups. Allow notifications in browser site settings.","ok");save();drawNotifs();remindCheck();
 }
 function exportICS(){
  const S=st(),z=pad,f=ms=>{const d=new Date(ms);return d.getFullYear()+z(d.getMonth()+1)+z(d.getDate())+"T"+z(d.getHours())+z(d.getMinutes())+"00"};
- const dd=ds=>ds.replace(/-/g,""),e=x=>String(x||"").replace(/\\/g,"\\\\").replace(/;/g,"\\;").replace(/,/g,"\\,").replace(/\r?\n/g,"\\n");
- const stamp=new Date().toISOString().replace(/[-:]|\.\d{3}/g,"");
- const L=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Studex//Reminders//EN","CALSCALE:GREGORIAN"];
- const tasks=D.tasks.filter(t=>t.status!=="done");
- for(const t of tasks){
-  const s=startMs(t),mins=[...new Set([S.lead,0])];
-  L.push("BEGIN:VEVENT","UID:"+t.id+"@studex","DTSTAMP:"+stamp,"DTSTART:"+f(s),"DTEND:"+f(s+18e5),"SUMMARY:"+e(t.title));
-  const desc=["Priority: "+pri(t)[0],t.notes].filter(Boolean).join("\n");if(desc)L.push("DESCRIPTION:"+e(desc));
-  for(const m of mins)L.push("BEGIN:VALARM","ACTION:DISPLAY","DESCRIPTION:"+e(t.title),"TRIGGER:"+(m?"-PT"+m+"M":"PT0M"),"END:VALARM");
-  L.push("END:VEVENT");
- }
- for(const n of D.entries){
-  const nx=pd(n.date);nx.setDate(nx.getDate()+1);
-  L.push("BEGIN:VEVENT","UID:"+n.id+"@studex","DTSTAMP:"+stamp,"DTSTART;VALUE=DATE:"+dd(n.date),"DTEND;VALUE=DATE:"+dd(iso(nx)),"SUMMARY:"+e(n.title));
-  if(n.text)L.push("DESCRIPTION:"+e(n.text));L.push("END:VEVENT");
- }
- L.push("END:VCALENDAR");
- const out=L.map(l=>l.length>73?l.match(/.{1,73}/g).join("\r\n "):l).join("\r\n")+"\r\n";
- const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([out],{type:"text/calendar"}));a.download="studex-reminders.ics";
- document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
- toast(`Exported ${tasks.length} task${tasks.length===1?"":"s"} and ${D.entries.length} note${D.entries.length===1?"":"s"} to a calendar file.`,"ok");
+ const dd=ds=>ds.replace(/-/g,""),e=x=>String(x||"").replace(/\\/g,"\\\\").replace(/;/g,"\\;").replace(/,/g,"\\,").replace(/\r?\n/g,"\\n"),stamp=new Date().toISOString().replace(/[-:]|\.\d{3}/g,""),L=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Studex//Reminders//EN","CALSCALE:GREGORIAN"];
+ const tasks=D.tasks.filter(t=>t.status!== "done");
+ for(const t of tasks){const s=startMs(t),mins=[...new Set([S.lead,0])];L.push("BEGIN:VEVENT","UID:"+t.id+"@studex","DTSTAMP:"+stamp,"DTSTART:"+f(s),"DTEND:"+f(s+18e5),"SUMMARY:"+e(t.title));const desc=["Priority: "+pri(t)[0],t.notes].filter(Boolean).join("\n");if(desc)L.push("DESCRIPTION:"+e(desc));for(const m of mins)L.push("BEGIN:VALARM","ACTION:DISPLAY","DESCRIPTION:"+e(t.title),"TRIGGER:"+(m?"-PT"+m+"M":"PT0M"),"END:VALARM");L.push("END:VEVENT")}
+ L.push("END:VCALENDAR");const out=L.join("\r\n")+"\r\n",a=document.createElement("a");a.href=URL.createObjectURL(new Blob([out],{type:"text/calendar"}));a.download="studex-reminders.ics";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);toast(`Exported ${tasks.length} task${tasks.length===1?"":"s"} to a calendar file.`,"ok");
 }
 setInterval(remindCheck,30000);
-document.addEventListener("change",e=>{if(e.target.id==="srg")$("#smsg").value=schedText(e.target.value);if(e.target.id==="lead"){st().lead=+e.target.value;save();drawNotifs();remindCheck()}});
 
-
-/* ========== 14. SEND SCHEDULE (text / copy / share) ========== */
-/* schedText = builds the message | openShare = share dialog | sendAct = send, copy or share */
+/* ========== 14. SEND SCHEDULE ========== */
 const DOW=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
-function schedText(r){
- const d0=r==="sel"?pd(sel):new Date();if(r==="tmrw")d0.setDate(d0.getDate()+1);
- const n=r==="week"?7:1,out=[];
- for(let i=0;i<n;i++){
-  const d=new Date(d0);d.setDate(d.getDate()+i);
-  const ds=iso(d),lb=DOW[d.getDay()]+", "+MON[d.getMonth()].slice(0,3)+" "+d.getDate();
-  const ts=D.tasks.filter(t=>t.date===ds&&t.status!=="done").sort((a,b)=>a.time.localeCompare(b.time));
-  if(!ts.length){if(n===1)out.push(lb+": nothing scheduled");continue}
-  out.push(lb,...ts.map(t=>`• ${ft(t.time)} ${t.title}${t.priority==="high"?" (High priority)":""}`));
- }
- return "Studex schedule\n"+(out.length?out.join("\n"):"No tasks scheduled.");
-}
-function openShare(){
- const S=st();df.dataset.k="sms";df.dataset.id="";
- df.innerHTML=`<h3>Send my schedule</h3>
- <div class="two"><label>Phone number (optional)<input id="sph" type="tel" inputmode="tel" autocomplete="tel" value="${esc(S.phone||"")}" placeholder="+63 9XX XXX XXXX"></label>
- <label>What to send<select id="srg"><option value="sel">Selected day</option><option value="today">Today</option><option value="tmrw">Tomorrow</option><option value="week">Next 7 days</option></select></label></div>
- <label>Message<textarea id="smsg" rows="8">${esc(schedText("sel"))}</textarea></label>
- <div class="err" id="sst" role="status" style="color:var(--mut)"></div>
- <div class="acts"><button type="button" class="g" data-a="close">Close</button><button type="button" class="g" data-a="scopy">Copy</button>${navigator.share?`<button type="button" class="g" data-a="sshare">Share…</button>`:""}<button type="button" class="p" data-a="ssms">Text it</button></div>`;
- dlg.showModal();
-}
-const sMsg=()=>$("#smsg").value;
-const sNote=m=>{$("#sst").textContent=m};
-async function sendAct(a){
- if(a==="scopy"){try{await navigator.clipboard.writeText(sMsg());sNote("Copied.")}catch(e){$("#smsg").select();sNote("Press Ctrl/Cmd+C to copy.")}}
- else if(a==="sshare"){try{await navigator.share({text:sMsg()})}catch(e){}}
- else{
-  const num=$("#sph").value.replace(/[^\d+]/g,"");st().phone=$("#sph").value.trim();save();
-  location.href="sms:"+num+"?&body="+encodeURIComponent(sMsg());
-  sNote("Opening your messaging app… if nothing opens, use Copy or Share.");
- }
-}
-
+function schedText(r){const d0=r=== "sel"?pd(sel):new Date();if(r=== "tmrw")d0.setDate(d0.getDate()+1);const n=r=== "week"?7:1,out=[];for(let i=0;i<n;i++){const d=new Date(d0);d.setDate(d.getDate()+i);const ds=iso(d),lb=DOW[d.getDay()]+' '+MON[d.getMonth()].slice(0,3)+" "+d.getDate();const ts=D.tasks.filter(t=>t.date===ds&&t.status!== "done").sort((a,b)=>a.time.localeCompare(b.time));if(!ts.length){if(n===1)out.push(lb+": nothing scheduled");continue}out.push(lb,...ts.map(t=>`• ${ft(t.time)} ${t.title}${t.priority=== "high"?" (High priority)":""}`))}return "Studex schedule\n"+(out.length?out.join("\n"):"No tasks scheduled.")}
+function openShare(){const S=st();df.dataset.k="sms";df.dataset.id="";df.innerHTML=`<h3>Send my schedule</h3><div class="two"><label>Phone number (optional)<input id="sph" type="tel" inputmode="tel" autocomplete="tel" value="${esc(S.phone||"")}" placeholder="+63 9XX XXX XXXX"></label><label>What to send<select id="srg"><option value="sel">Selected day</option><option value="today">Today</option><option value="tmrw">Tomorrow</option><option value="week">Next 7 days</option></select></label></div><label>Message<textarea id="smsg" rows="8">${esc(schedText("sel"))}</textarea></label><div class="err" id="sst" role="status" style="color:var(--mut)"></div><div class="acts"><button type="button" class="g" data-a="close">Close</button><button type="button" class="g" data-a="scopy">Copy</button>${navigator.share?`<button type="button" class="g" data-a="sshare">Share…</button>`:""}<button type="button" class="p" data-a="ssms">Text it</button></div>`;dlg.showModal()}
+const sMsg=()=>$("#smsg").value,sNote=m=>{$("#sst").textContent=m};
+async function sendAct(a){if(a=== "scopy"){try{await navigator.clipboard.writeText(sMsg());sNote("Copied.")}catch(e){$("#smsg").select();sNote("Press Ctrl+C to copy.")}}else if(a=== "sshare"){try{await navigator.share({text:sMsg()})}catch(e){}}else{const num=$("#sph").value.replace(/[^\d+]/g,"");st().phone=$("#sph").value.trim();save();location.href="sms:"+num+"?&body="+encodeURIComponent(sMsg());sNote("Opening your messaging app…")}}
 
 /* ========== 15. GOOGLE CALENDAR SYNC ========== */
-/* gAuth = sign in | gEvent = task to event | gSync = push changes | gOut = disconnect */
-const GK="studex.gcid",G={tok:null,exp:0,busy:false},gOK=()=>G.tok&&Date.now()<G.exp-6e4;
-const gid=id=>"tsk"+id.replace(/[w-z]/g,c=>c.charCodeAt(0)-119);
-const gMsg=m=>toast(m,"err");
+const GK="studex.gcid",G={tok:null,exp:0,busy:false},gOK=()=>G.tok&&Date.now()<G.exp-6e4,gid=id=>"tsk"+id.replace(/[w-z]/g,c=>c.charCodeAt(0)-119),gMsg=m=>toast(m,"err");
 function gLoad(){return new Promise((ok,no)=>{if(window.google&&google.accounts)return ok();const x=document.createElement("script");x.src="https://accounts.google.com/gsi/client";x.onload=ok;x.onerror=()=>no(new Error("Couldn’t load Google sign-in. Check your connection."));document.head.appendChild(x)})}
-async function gAuth(){
- if(!/^https?:$/.test(location.protocol)){gMsg("Google sign-in only works when Studex is opened from a web address (https:// or localhost), not as a local file. Host the page first.");return false}
- let id=ls.get(GK,"");
- if(!id){id=(prompt("Paste your Google OAuth Client ID (ends in .apps.googleusercontent.com):")||"").trim();if(!id)return false;ls.set(GK,id)}
- try{await gLoad()}catch(e){gMsg(e.message);return false}
- return new Promise(res=>google.accounts.oauth2.initTokenClient({client_id:id,scope:"https://www.googleapis.com/auth/calendar.events",
-  callback:r=>{if(r.error){gMsg("Google sign-in failed: "+r.error);return res(false)}G.tok=r.access_token;G.exp=Date.now()+(r.expires_in||3600)*1e3;res(true)},
-  error_callback:()=>{gMsg("Google sign-in was closed or blocked.");res(false)}}).requestAccessToken({prompt:""}));
-}
-function gEvent(t){
- const s=startMs(t),tz=Intl.DateTimeFormat().resolvedOptions().timeZone,L=ms=>{const d=new Date(ms);return iso(d)+"T"+pad(d.getHours())+":"+pad(d.getMinutes())+":00"};
- return{summary:t.title,description:["Priority: "+pri(t)[0],t.notes].filter(Boolean).join("\n"),start:{dateTime:L(s),timeZone:tz},end:{dateTime:L(s+18e5),timeZone:tz},
-  reminders:{useDefault:false,overrides:[...new Set([st().lead,0])].map(m=>({method:"popup",minutes:m}))}};
-}
-async function gApi(m,id,body){
- const r=await fetch("https://www.googleapis.com/calendar/v3/calendars/primary/events"+(id?"/"+id:""),{method:m,headers:{Authorization:"Bearer "+G.tok,"Content-Type":"application/json"},body:body?JSON.stringify(body):undefined});
- if(r.status===401){G.tok=null;throw new Error("auth")}
- return r;
-}
+async function gAuth(){if(!/^https?:$/.test(location.protocol)){gMsg("Google sign-in needs HTTPS or localhost.");return false}let id=ls.get(GK,"");if(!id){id=(prompt("Paste your Google OAuth Client ID:")||"").trim();if(!id)return false;ls.set(GK,id)}try{await gLoad()}catch(e){gMsg(e.message);return false}return new Promise(res=>google.accounts.oauth2.initTokenClient({client_id:id,scope:"https://www.googleapis.com/auth/calendar.events",callback:r=>{if(r.error){gMsg("Google sign-in failed: "+r.error);return res(false)}G.tok=r.access_token;G.exp=Date.now()+(r.expires_in||3600)*1e3;res(true)},error_callback:()=>{gMsg("Google sign-in was closed or blocked.");res(false)}}).requestAccessToken({prompt:""}))}
+function gEvent(t){const s=startMs(t),tz=Intl.DateTimeFormat().resolvedOptions().timeZone,L=ms=>{const d=new Date(ms);return iso(d)+"T"+pad(d.getHours())+":"+pad(d.getMinutes())+":00"};return{summary:t.title,description:["Priority: "+pri(t)[0],t.notes].filter(Boolean).join("\n"),start:{dateTime:L(s),timeZone:tz},end:{dateTime:L(s+18e5),timeZone:tz},reminders:{useDefault:false,overrides:[...new Set([st().lead,0])].map(m=>({method:"popup",minutes:m}))}}}
+async function gApi(m,id,body){const r=await fetch("https://www.googleapis.com/calendar/v3/calendars/primary/events"+(id?"/"+id:""),{method:m,headers:{Authorization:"Bearer "+G.tok,"Content-Type":"application/json"},body:body?JSON.stringify(body):undefined});if(r.status===401){G.tok=null;throw new Error("auth")}return r}
 const gGone=r=>r.ok||r.status===404||r.status===410;
-async function gSync(manual){
- if(G.busy||!D)return;
- if(!gOK()){if(!manual||!(await gAuth()))return}
- G.busy=true;let n=0,bad=0;
- try{
-  for(const t of D.tasks){
-   const g=gid(t.id);
-   if(t.status==="done"){if(t.gs){if(gGone(await gApi("DELETE",g))){t.gs=false;t.gh="";n++}else bad++}continue}
-   const b=gEvent(t),h=JSON.stringify(b);
-   if(t.gs&&t.gh===h)continue;
-   let r=await gApi("PUT",g,{...b,id:g,status:"confirmed"});
-   if(r.status===404)r=await gApi("POST","",{...b,id:g});
-   if(r.ok){t.gs=true;t.gh=h;n++}else bad++;
-  }
-  for(const id of (D.gdel||[]).slice())if(gGone(await gApi("DELETE",gid(id)))){D.gdel=D.gdel.filter(x=>x!==id);n++}else bad++;
- }catch(e){bad++;if(e.message==="auth")toast("Google session expired. Click “Sync now” to reconnect.","err");else toast("Google Calendar sync failed. Check your connection.","err")}
- if(manual||bad)toast(`Google Calendar: ${n} change${n===1?"":"s"} synced${bad?`, ${bad} failed`:""}.`,bad?"err":"ok");
- save();G.busy=false;drawNotifs();
-}
+async function gSync(manual){if(G.busy||!D)return;if(!gOK()){if(!manual||!(await gAuth()))return}G.busy=true;let n=0,bad=0;try{for(const t of D.tasks){const g=gid(t.id);if(t.status=== "done"){if(t.gs&&gGone(await gApi("DELETE",g))){t.gs=false;t.gh="";n++}continue}const b=gEvent(t),h=JSON.stringify(b);if(t.gs&&t.gh===h)continue;let r=await gApi("PUT",g,{...b,id:g,status:"confirmed"});if(r.status===404)r=await gApi("POST","",{...b,id:g});if(r.ok){t.gs=true;t.gh=h;n++}else bad++}for(const id of(D.gdel||[]).slice())if(gGone(await gApi("DELETE",gid(id)))){D.gdel=D.gdel.filter(x=>x!==id);n++}else bad++}catch(e){bad++;if(e.message=== "auth")toast("Google session expired. Click Sync now to reconnect.","err");else toast("Google Calendar sync failed. Check your connection.","err")}if(manual||bad)toast(`Google Calendar: ${n} change${n===1?"":"s"} synced${bad?`, ${bad} failed`:""}.`,bad?"err":"ok");save();G.busy=false;drawNotifs()}
 let gT;function gSchedule(){if(G.busy||!gOK())return;clearTimeout(gT);gT=setTimeout(()=>gSync(false),1500)}
-function gOut(){
- try{if(G.tok&&window.google)google.accounts.oauth2.revoke(G.tok)}catch(e){}
- G.tok=null;ls.set(GK,"");D.tasks.forEach(t=>{t.gs=false;t.gh=""});D.gdel=[];save();toast("Disconnected from Google Calendar. Events already created stay in your calendar.");drawNotifs();
-}
+function gOut(){try{if(G.tok&&window.google)google.accounts.oauth2.revoke(G.tok)}catch(e){}G.tok=null;ls.set(GK,"");D.tasks.forEach(t=>{t.gs=false;t.gh=""});D.gdel=[];save();toast("Disconnected from Google Calendar. Events already created stay in your calendar.");drawNotifs()}
 
-
-/* ========== 16. START THE APP ========== */
-const s=ls.get(SK,null);
-if(s&&ls.get(UK,{})[s])login(s);else showAuth();

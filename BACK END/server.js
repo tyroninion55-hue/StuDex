@@ -153,11 +153,28 @@ const cleanName = (n, email) => String(n || "").trim().slice(0, 60) || email.spl
 /* ---------- API ---------- */
 async function api(req, res, route) {
   const method = req.method;
+  const origin = req.headers.origin;
+  if (origin) {
+    try {
+      const originUrl = new URL(origin);
+      const localOrigin = originUrl.hostname === "localhost" || originUrl.hostname === "127.0.0.1";
+      if (localOrigin) {
+        res.setHeader("Access-Control-Allow-Origin", origin);
+        res.setHeader("Access-Control-Allow-Credentials", "true");
+        res.setHeader("Vary", "Origin");
+      } else if (originUrl.host !== req.headers.host) {
+        return send(res, 403, { error: "Cross-site request blocked." });
+      }
+    } catch (_) { return send(res, 403, { error: "Bad origin." }); }
+  }
+  if (method === "OPTIONS") {
+    res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
+    res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+    res.writeHead(204); return res.end();
+  }
   if (method !== "GET" && method !== "HEAD") {
     // CSRF defence: JSON content type forces a CORS preflight (which we never allow); also check Origin.
     if (!(req.headers["content-type"] || "").startsWith("application/json") && method !== "DELETE") return send(res, 415, { error: "Unsupported content type." });
-    const origin = req.headers.origin;
-    if (origin) { try { if (new URL(origin).host !== req.headers.host) return send(res, 403, { error: "Cross-site request blocked." }); } catch (_) { return send(res, 403, { error: "Bad origin." }); } }
   }
 
   if (route === "/health" && method === "GET") return send(res, 200, { ok: true, sms: SMS_ON });
@@ -316,7 +333,12 @@ if (process.argv[2] === "reset-password") {
   const u = q.userByEmail.get(email);
   if (!u) { console.error("No account with that email."); process.exit(1); }
   if (pw.length < 8) { console.error("Password must be at least 8 characters."); process.exit(1); }
-  hashPw(pw).then(({ salt, hash }) => { q.setPw.run(salt, hash, u.id); q.delAllSess.run(u.id); console.log("Password reset. All sessions for", email, "were signed out."); process.exit(0); });
+  hashPw(pw).then(({ salt, hash }) => {
+    q.setPw.run(salt, hash, u.id);
+    q.delAllSess.run(u.id);
+    console.log("Password reset. All sessions for", email, "were signed out.");
+    process.exit(0);
+  });
 } else if (require.main === module) {
   server.listen(PORT, () => {
     console.log(`Studex running at http://localhost:${PORT}  (SMS reminders: ${SMS_ON ? "on" : "off"})`);
