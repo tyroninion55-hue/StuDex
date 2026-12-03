@@ -261,6 +261,12 @@ function drawSettings(){
   <button class="btn2 ${on?"on":"pri2"}" data-a="alerts" aria-pressed="${on}">${on?"On ✓":"Enable"}</button>
   <div class="lead"><span>Remind me</span><div class="chips" role="group" aria-label="Reminder lead time">${LEADS.map(([v,l])=>`<button class="chip" data-a="lead" data-v="${v}" aria-pressed="${st().lead===v}" title="${l}">${LEAD_S[v]||l}</button>`).join("")}</div></div>
  </div>
+ <div class="sms-settings" style="margin:18px 0">
+   <label for="smsphone"><b>SMS phone number</b></label>
+   <div style="display:flex;gap:8px;margin-top:6px"><input id="smsphone" type="tel" inputmode="tel" autocomplete="tel" value="${esc(st().phone||"")}" placeholder="+639171234567" style="flex:1"><button class="btn2 ${st().sms?"on":"pri2"}" data-a="smstoggle">${st().sms?"SMS on ✓":"Enable SMS"}</button></div>
+   <small>Use international format. Twilio must be configured on the server.</small>
+   <div style="margin-top:8px"><button class="btn2" data-a="smstest">Send test SMS</button></div>
+  </div>
  <div class="sh" style="margin:18px 0 10px">Share &amp; sync</div>
  <div class="tiles">
   <div class="tile t1"><div class="ic">${SI.send}</div><b>Send schedule</b><small>Text, copy or share your tasks for a day or week.</small><div class="ta"><button class="btn2" data-a="share">Send →</button></div></div>
@@ -397,6 +403,8 @@ document.addEventListener("click",async ev=>{
   case"gout":gOut();break;
   case"alerts":await toggleAlerts();break;
   case"lead":st().lead=+el.dataset.v;save();drawSettings();remindCheck();break;
+  case"smstoggle":{const phone=(($("#smsphone")?.value)||"").replace(/[\s()-]/g," ").replace(/\s/g,"");if(!/^\+[0-9]{8,15}$/.test(phone))return toast("Enter a phone number in international format, like +639171234567.","err");const S=st();S.phone=phone;S.sms=!S.sms;S.tz=Intl.DateTimeFormat().resolvedOptions().timeZone;save();drawSettings();toast(S.sms?"SMS reminders enabled.":"SMS reminders disabled.",S.sms?"ok":"");break}
+  case"smstest":{const phone=(($("#smsphone")?.value)||"").replace(/[\s()-]/g,"");if(!/^\+[0-9]{8,15}$/.test(phone))return toast("Enter a valid international phone number first.","err");const S=st();S.phone=phone;S.tz=Intl.DateTimeFormat().resolvedOptions().timeZone;save();try{await api.call("/sms/test","POST",{});toast("Test SMS sent.","ok")}catch(e){toast(e.message,"err")};break}
   case"ics":exportICS();break;
   case"back":view="day";pf=null;draw();break;
   case"proj":pf=el.dataset.p;draw();break;

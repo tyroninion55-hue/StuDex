@@ -12,6 +12,14 @@ services:
         value: production
       - key: DB_FILE
         value: /var/data/studex.db
+      - key: TWILIO_ACCOUNT_SID
+        sync: false
+      - key: TWILIO_AUTH_TOKEN
+        sync: false
+      - key: TWILIO_FROM
+        sync: false
+      - key: TWILIO_MESSAGING_SERVICE_SID
+        sync: false
     disk:
       name: studex-data
       mountPath: /var/data
