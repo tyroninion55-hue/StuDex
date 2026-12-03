@@ -260,7 +260,7 @@ function drawSettings(){
  <div class="sms-settings" style="margin:18px 0">
    <label for="smsphone"><b>SMS phone number</b></label>
    <div style="display:flex;gap:8px;margin-top:6px"><input id="smsphone" type="tel" inputmode="tel" autocomplete="tel" value="${esc(st().phone||"")}" placeholder="+639171234567" style="flex:1"><button class="btn2 ${st().sms?"on":"pri2"}" data-a="smstoggle">${st().sms?"SMS on ✓":"Enable SMS"}</button></div>
-   <small>Use international format. Twilio must be configured on the server.</small>
+   <small>Use international format. TextBee must be configured on the server.</small>
    <div style="margin-top:8px"><button class="btn2" data-a="smstest">Send test SMS</button></div>
   </div>
  <div class="sh" style="margin:18px 0 10px">Share &amp; sync</div>
@@ -312,7 +312,7 @@ function openEntry(id){
  <label>Title<input name="title" required value="${esc(e.title)}" placeholder="Note or assignment"></label>
  <label>Date<input type="date" name="date" required value="${e.date}"></label>
  <label>Details<textarea name="text" rows="3">${esc(e.text)}</textarea></label>
- <div class="acts">${id?`<button type="button" class="x" data-a="delent" data-id="${id}">Delete</button>`:""}<button type="button" class="g" data-a="close">Cancel</button><button class="p">Save</button></div>`;
+ <div class="acts">${id?`<button type="button" class="x" data-a="delent" data-id="${id}">Delete</button>`:""}<button type="button" class="g" data-a="close">Cancel</button><button type="button" class="p">Save</button></div>`;
  dlg.showModal();
 }
 df.addEventListener("submit",e=>{
@@ -467,7 +467,7 @@ const DOW=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
 function schedText(r){const d0=r=== "sel"?pd(sel):new Date();if(r=== "tmrw")d0.setDate(d0.getDate()+1);const n=r=== "week"?7:1,out=[];for(let i=0;i<n;i++){const d=new Date(d0);d.setDate(d.getDate()+i);const ds=iso(d),lb=DOW[d.getDay()]+' '+MON[d.getMonth()].slice(0,3)+" "+d.getDate();const ts=D.tasks.filter(t=>t.date===ds&&t.status!== "done").sort((a,b)=>a.time.localeCompare(b.time));if(!ts.length){if(n===1)out.push(lb+": nothing scheduled");continue}out.push(lb,...ts.map(t=>`• ${ft(t.time)} ${t.title}${t.priority=== "high"?" (High priority)":""}`))}return "Studex schedule\n"+(out.length?out.join("\n"):"No tasks scheduled.")}
 function openShare(){const S=st();df.dataset.k="sms";df.dataset.id="";df.innerHTML=`<h3>Send my schedule</h3><div class="two"><label>Phone number (optional)<input id="sph" type="tel" inputmode="tel" autocomplete="tel" value="${esc(S.phone||"")}" placeholder="+63 9XX XXX XXXX"></label><label>What to send<select id="srg"><option value="sel">Selected day</option><option value="today">Today</option><option value="tmrw">Tomorrow</option><option value="week">Next 7 days</option></select></label></div><label>Message<textarea id="smsg" rows="8">${esc(schedText("sel"))}</textarea></label><div class="err" id="sst" role="status" style="color:var(--mut)"></div><div class="acts"><button type="button" class="g" data-a="close">Close</button><button type="button" class="g" data-a="scopy">Copy</button>${navigator.share?`<button type="button" class="g" data-a="sshare">Share…</button>`:""}<button type="button" class="p" data-a="ssms">Text it</button></div>`;dlg.showModal()}
 const sMsg=()=>$("#smsg").value,sNote=m=>{$("#sst").textContent=m};
-async function sendAct(a){if(a=== "scopy"){try{await navigator.clipboard.writeText(sMsg());sNote("Copied.")}catch(e){$("#smsg").select();sNote("Press Ctrl+C to copy.")}}else if(a=== "sshare"){try{await navigator.share({text:sMsg()})}catch(e){}}else{const num=$("#sph").value.replace(/[^\d+]/g,"");st().phone=$("#sph").value.trim();save();location.href="sms:"+num+"?&body="+encodeURIComponent(sMsg());sNote("Opening your messaging app…")}}
+async function sendAct(a){if(a=== "scopy"){try{await navigator.clipboard.writeText(sMsg());sNote("Copied.")}catch(e){$("#smsg").select();sNote("Press Ctrl+C to copy.")}}else if(a=== "sshare"){try{await navigator.share({text:sMsg()})}catch(e){}}else{const num=$("#sph").value.replace(/[^\d+]/g,""),message=sMsg();if(!/^\+\d{8,15}$/.test(num)){sNote("Enter a phone number in international format, like +639171234567.");return}st().phone=$("#sph").value.trim();syncSave();try{const r=await api.call("/sms/schedule","POST",{phone:num,message});if(r.status===201||r.ok){sNote("Schedule sent through TextBee.");return}}catch(e){if(e.status===501){location.href="sms:"+num+"?&body="+encodeURIComponent(message);sNote("TextBee isn’t set up. Opening your messaging app…");return}sNote(e.message||"TextBee could not send the schedule.")}}}
 
 /* ========== 15. GOOGLE CALENDAR SYNC ========== */
 const GK="studex.gcid",G={tok:null,exp:0,busy:false},gOK=()=>G.tok&&Date.now()<G.exp-6e4,gid=id=>"tsk"+id.replace(/[w-z]/g,c=>c.charCodeAt(0)-119),gMsg=m=>toast(m,"err");

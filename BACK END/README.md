@@ -25,9 +25,10 @@ The server must run all the time. Any host that runs Node 22 works (Railway, Ren
 - keep `studex.db` on a **persistent disk** (set `DB_FILE` to its path), or your data is wiped on every deploy
 - serve it over **https** (these hosts do this for you)
 
-## Optional: automatic SMS reminders (Twilio)
-1. Create a Twilio account and get a sending number (or Messaging Service).
-2. Copy `.env.example` to `.env`, fill in `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` and `TWILIO_FROM` (or `TWILIO_MESSAGING_SERVICE_SID`), then restart. The console should say `SMS reminders: on`.
-3. In Studex open **Send schedule**, enter your phone in international format (`+639171234567`) and tick **Also text me automatically**.
+## Optional: automatic SMS reminders (TextBee)
+1. Create a TextBee account, verify your email, install the TextBee Android app, and register an Android device.
+2. Create a TextBee API key in the dashboard.
+3. In Render, set `TEXTBEE_API_KEY` and optionally `TEXTBEE_DEVICE_ID`, then redeploy. The server will report `SMS reminders: on` when the API key is configured.
+4. In Studex open **Send schedule**, enter your phone in international format (`+639171234567`) and enable automatic texts.
 
-Trial Twilio accounts can only text numbers you've verified. Each user is capped at 10 automatic texts per day (`SMS_DAILY_CAP`). Phone numbers aren't verified by a code, so add phone verification before opening sign-ups to the public.
+TextBee sends through the connected Android phone and its SIM. The phone must stay online and the TextBee app needs SMS permission. Daily and monthly limits depend on the TextBee plan (`SMS_DAILY_CAP` also limits automatic reminders on StuDex).

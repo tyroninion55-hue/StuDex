@@ -12,13 +12,9 @@ services:
         value: production
       - key: DB_FILE
         value: /var/data/studex.db
-      - key: TWILIO_ACCOUNT_SID
+      - key: TEXTBEE_API_KEY
         sync: false
-      - key: TWILIO_AUTH_TOKEN
-        sync: false
-      - key: TWILIO_FROM
-        sync: false
-      - key: TWILIO_MESSAGING_SERVICE_SID
+      - key: TEXTBEE_DEVICE_ID
         sync: false
       - key: SUPABASE_URL
         sync: false

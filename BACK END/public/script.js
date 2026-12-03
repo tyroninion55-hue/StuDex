@@ -525,12 +525,16 @@ function openShare(){
 const sMsg=()=>$("#smsg").value;
 const sNote=m=>{$("#sst").textContent=m};
 async function sendAct(a){
- if(a==="scopy"){try{await navigator.clipboard.writeText(sMsg());sNote("Copied.")}catch(e){$("#smsg").select();sNote("Press Ctrl/Cmd+C to copy.")}}
- else if(a==="sshare"){try{await navigator.share({text:sMsg()})}catch(e){}}
+ if(a=== "scopy"){try{await navigator.clipboard.writeText(sMsg());sNote("Copied.")}catch(e){$("#smsg").select();sNote("Press Ctrl/Cmd+C to copy.")}}
+ else if(a=== "sshare"){try{await navigator.share({text:sMsg()})}catch(e){}}
  else{
-  const num=$("#sph").value.replace(/[^\d+]/g,"");st().phone=$("#sph").value.trim();save();
-  location.href="sms:"+num+"?&body="+encodeURIComponent(sMsg());
-  sNote("Opening your messaging app… if nothing opens, use Copy or Share.");
+  const num=$("#sph").value.replace(/[^\d+]/g,""),message=sMsg();
+  if(!/^\+\d{8,15}$/.test(num)){sNote("Enter a phone number in international format, like +639171234567.");return}
+  st().phone=$("#sph").value.trim();save();
+  const r=await api("/sms/schedule","POST",{phone:num,message}).catch(()=>({ok:false,status:0,error:"Couldn’t reach Studex."}));
+  if(r.ok){sNote("Schedule sent through TextBee.");return}
+  if(r.status===501){location.href="sms:"+num+"?&body="+encodeURIComponent(message);sNote("TextBee isn’t set up. Opening your messaging app…");return}
+  sNote(r.error||"TextBee could not send the schedule.");
  }
 }
 

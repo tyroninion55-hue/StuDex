@@ -31,8 +31,8 @@ const PUBLIC = path.join(__dirname, "..", "FRONT END");
 const SESSION_DAYS = 30;
 const MAX_BODY = 1024 * 1024; // 1 MB
 const PROD = E.NODE_ENV === "production";
-const TWILIO = { sid: E.TWILIO_ACCOUNT_SID, token: E.TWILIO_AUTH_TOKEN, from: E.TWILIO_FROM, svc: E.TWILIO_MESSAGING_SERVICE_SID };
-const SMS_ON = !!(TWILIO.sid && TWILIO.token && (TWILIO.from || TWILIO.svc));
+const TEXTBEE = { apiKey: E.TEXTBEE_API_KEY || "", deviceId: E.TEXTBEE_DEVICE_ID || "" };
+const SMS_ON = !!TEXTBEE.apiKey;
 const SMS_DAILY_CAP = +E.SMS_DAILY_CAP || 10;
 
 /* ---------- database ---------- */
@@ -300,7 +300,6 @@ async function api(req, res, route) {
     return send(res, 200, { ok: true }, { "Set-Cookie": cookie(req, "", 0) });
   }
   if (route === "/sms/test" && method === "POST") {
-    if (!SMS_ON) return send(res, 501, { error: "SMS isn’t set up on this server yet." });
     if (limited("smstest:" + user.id, 3, 36e5)) return send(res, 429, { error: "Test limit reached. Try again in an hour." });
     const d = await q.getData.get(user.id), set = d ? JSON.parse(d.json).set || {} : {};
     const to = normPhone(set.phone);
@@ -308,19 +307,32 @@ async function api(req, res, route) {
     try { await sendSms(to, "Studex: SMS reminders are working."); return send(res, 200, { ok: true }); }
     catch (e) { return send(res, 502, { error: "The SMS provider rejected the message: " + e.message }); }
   }
+  if (route === "/sms/schedule" && method === "POST") {
+    if (limited("smschedule:" + user.id, 5, 36e5)) return send(res, 429, { error: "Too many schedule texts. Try again later." });
+    const b = await readJson(req);
+    const to = normPhone(b.phone);
+    if (!to) return send(res, 400, { error: "Enter a phone number in international format (like +639171234567)." });
+    const message = String(b.message || "").trim().slice(0, 600);
+    if (!message) return send(res, 400, { error: "There is no schedule message to send." });
+    try { await sendSms(to, message); return send(res, 200, { ok: true }); }
+    catch (e) { return send(res, 502, { error: "The SMS provider rejected the message: " + e.message }); }
+  }
   return send(res, 404, { error: "Not found." });
 }
 
-/* ---------- SMS reminders (optional; needs Twilio settings in .env) ---------- */
+/* ---------- SMS reminders (optional; needs TextBee settings in .env) ---------- */
 const normPhone = (p) => { const s = String(p || "").replace(/[^\d+]/g, ""); return /^\+\d{8,15}$/.test(s) ? s : null; };
 async function sendSms(to, body) {
-  const form = new URLSearchParams({ To: to, Body: body.slice(0, 600) });
-  if (TWILIO.svc) form.set("MessagingServiceSid", TWILIO.svc); else form.set("From", TWILIO.from);
-  const r = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${TWILIO.sid}/Messages.json`, {
-    method: "POST", body: form,
-    headers: { Authorization: "Basic " + Buffer.from(`${TWILIO.sid}:${TWILIO.token}`).toString("base64") },
+  const payload = { recipients: [to], message: body.slice(0, 600) };
+  if (TEXTBEE.deviceId) payload.deviceId = TEXTBEE.deviceId;
+  const r = await fetch("https://api.textbee.dev/api/v1/gateway/send-sms", {
+    method: "POST",
+    body: JSON.stringify(payload),
+    headers: { "x-api-key": TEXTBEE.apiKey, "Content-Type": "application/json" },
   });
-  if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.message || "HTTP " + r.status); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || j.message || `HTTP ${r.status}`);
+  if (j.data?.success === false) throw new Error(j.data.message || "TextBee rejected the message.");
 }
 /* Convert a wall-clock date+time in an IANA timezone to epoch ms. */
 function zonedMs(date, time, tz) {
