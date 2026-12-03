@@ -1,0 +1,9 @@
+{
+  "name": "studex-backend",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Studex website with accounts, synced data and optional SMS reminders. No npm dependencies.",
+  "main": "server.js",
+  "scripts": { "start": "node server.js", "reset-password": "node server.js reset-password" },
+  "engines": { "node": ">=22.13" }
+}
