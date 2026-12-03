@@ -317,7 +317,7 @@ function openEntry(id){
  <label>Title<input name="title" required value="${esc(e.title)}" placeholder="Note or assignment"></label>
  <label>Date<input type="date" name="date" required value="${e.date}"></label>
  <label>Details<textarea name="text" rows="3">${esc(e.text)}</textarea></label>
- <div class="acts">${id?`<button type="button" class="x" data-a="delent" data-id="${id}">Delete</button>`:""}<button type="button" class="g" data-a="close">Cancel</button><button type="button" class="p">Save</button></div>`;
+ <div class="acts">${id?`<button type="button" class="x" data-a="delent" data-id="${id}">Delete</button>`:""}<button type="button" class="g" data-a="close">Cancel</button><button type="submit" class="p">Save</button></div>`;
  dlg.showModal();
 }
 df.addEventListener("submit",e=>{

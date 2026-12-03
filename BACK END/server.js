@@ -199,6 +199,7 @@ function serveStatic(req, res, urlPath) {
 /* ---------- validation ---------- */
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const validData = (d) => d && typeof d === "object" && !Array.isArray(d) && Array.isArray(d.tasks) && Array.isArray(d.entries) && Array.isArray(d.notifs);
+const normalizeData = (d) => d && typeof d === "object" ? { ...d, tasks: Array.isArray(d.tasks) ? d.tasks : [], entries: Array.isArray(d.entries) ? d.entries : [], notifs: Array.isArray(d.notifs) ? d.notifs : [] } : null;
 const cleanName = (n, email) => String(n || "").trim().slice(0, 60) || email.split("@")[0];
 
 /* ---------- API ---------- */
@@ -280,10 +281,11 @@ async function api(req, res, route) {
   }
   if (route === "/data" && method === "PUT") {
     const b = await readJson(req);
-    if (!validData(b.data)) return send(res, 400, { error: "Invalid data." });
+    const data = normalizeData(b.data);
+    if (!validData(data)) return send(res, 400, { error: "Invalid data." });
     const cur = await q.getData.get(user.id), curV = cur ? cur.version : 0;
-    if (Number.isInteger(b.version) && b.version !== curV && cur) return send(res, 409, { error: "Out of date.", data: JSON.parse(cur.json), version: curV });
-    const json = JSON.stringify(b.data);
+    if (Number.isInteger(b.version) && b.version !== curV && cur) return send(res, 409, { error: "Out of date.", data: normalizeData(JSON.parse(cur.json)), version: curV });
+    const json = JSON.stringify(data);
     if (json.length > MAX_BODY) return send(res, 413, { error: "Too much data." });
     if (cur) await q.setData.run(json, curV + 1, Date.now(), user.id); else await q.addData.run(user.id, json, 1, Date.now());
     return send(res, 200, { version: curV + 1 });
