@@ -217,7 +217,7 @@ body{display:flex;flex-direction:column;min-height:100vh}
 .ic{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;background:var(--or);color:var(--onor);flex:none;position:relative;z-index:1}
 .ic svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .alr.live .ic{background:var(--ok);color:#fff}
-.alr .ht{min-width:0;position:relative;z-index:1}.alr .ht b{display:block;font-size:14px;font-weight:800}.alr .ht small{display:block;color:var(--mut);font-size:12px;margin-top:1px}
+.alr .ht{min-width:0;position:relative;z-index:1}.alr .ht b{display:block;font-size:14px;font-weight:800}.alr .ht small{display:block;color:var(--mut);font-size:12px;margin-top:4px}
 .alr>.btn2{position:relative;z-index:1}
 .lead{grid-column:1/-1;display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:1px dashed var(--line);position:relative;z-index:1}
 .lead>span{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}
@@ -296,8 +296,8 @@ dialog::backdrop{background:#000a;backdrop-filter:blur(4px)}
 .phone-row{display:grid;grid-template-columns:24px 1fr auto;align-items:center;gap:8px}
 .phone-icon{width:24px;height:24px;display:grid;place-items:center;color:var(--mut);font-size:16px}
 .phone-row input{height:42px;background:var(--p2)!important;border:1px solid var(--line)!important;border-radius:8px;padding:0 12px!important;font-size:13px;width:100%}
-.test-sms{height:42px;padding:0 12px;border:1px solid color-mix(in srgb,var(--or) 55%,var(--line));border-radius:8px;color:var(--or);font-size:12px;font-weight:800;display:flex;align-items:center;gap:7px;background:color-mix(in srgb,var(--or) 7%,transparent)}
-.test-sms span{font-size:16px}
-.sms-foot{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;margin-top:8px;padding-top:10px;border-top:1px solid var(--line);font-size:12px}
+.test-sms{min-width:118px;height:42px;padding:0 12px;justify-content:center;white-space:nowrap;line-height:1}
+.test-sms span{font-size:12px;line-height:1}
+.sms-foot{justify-content:flex-start}
 .sms-foot>span{display:flex;align-items:center;gap:8px}.sms-foot>span i{width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 3px color-mix(in srgb,var(--ok) 18%,transparent)}.sms-foot>span b{color:var(--ok)}.sms-foot small{color:var(--mut)}
 @media(max-width:600px){.smsr{grid-template-columns:auto 1fr}.smsr>.btn2{grid-column:1/-1}.phone-row{grid-template-columns:24px 1fr}.test-sms{grid-column:1/-1;justify-content:center}.sms-foot{margin-top:4px}}
