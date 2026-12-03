@@ -76,11 +76,7 @@ function login(email){
  dueCheck();showApp();remindCheck();syncSave();
 }
 function seed(){
- const d=td();
- return{tasks:[{id:uid(),title:"Finalize UI Colors",priority:"high",date:d,time:"09:00",status:"todo",notes:""},
- {id:uid(),title:"Change UI Colors",priority:"med",date:d,time:"10:00",status:"done",notes:""},
- {id:uid(),title:"Submit UI Colors Report",priority:"low",date:d,time:"11:00",status:"todo",notes:""}],
- entries:[],notifs:[{id:uid(),text:"Welcome to Studex. Your workspace is ready.",ts:Date.now(),read:false}]};
+ return{tasks:[],entries:[],notifs:[]};
 }
 
 /* ========== 3. DATA, NOTIFICATIONS & TOASTS ========== */
@@ -403,7 +399,7 @@ document.addEventListener("click",async ev=>{
   case"gout":gOut();break;
   case"alerts":await toggleAlerts();break;
   case"lead":st().lead=+el.dataset.v;save();drawSettings();remindCheck();break;
-  case"smstoggle":{const phone=(($("#smsphone")?.value)||"").replace(/[\s()-]/g," ").replace(/\s/g,"");if(!/^\+[0-9]{8,15}$/.test(phone))return toast("Enter a phone number in international format, like +639171234567.","err");const S=st();S.phone=phone;S.sms=!S.sms;S.tz=Intl.DateTimeFormat().resolvedOptions().timeZone;save();drawSettings();toast(S.sms?"SMS reminders enabled.":"SMS reminders disabled.",S.sms?"ok":"");break}
+  case"smstoggle":{const phone=(($("#smsphone")?.value)||"").replace(/[\s()-]/g," ");if(!/^\+[0-9]{8,15}$/.test(phone))return toast("Enter a phone number in international format, like +639171234567.","err");const S=st();S.phone=phone;S.sms=!S.sms;S.tz=Intl.DateTimeFormat().resolvedOptions().timeZone;save();drawSettings();toast(S.sms?"SMS reminders enabled.":"SMS reminders disabled.",S.sms?"ok":"");break}
   case"smstest":{const phone=(($("#smsphone")?.value)||"").replace(/[\s()-]/g,"");if(!/^\+[0-9]{8,15}$/.test(phone))return toast("Enter a valid international phone number first.","err");const S=st();S.phone=phone;S.tz=Intl.DateTimeFormat().resolvedOptions().timeZone;save();try{await api.call("/sms/test","POST",{});toast("Test SMS sent.","ok")}catch(e){toast(e.message,"err")};break}
   case"ics":exportICS();break;
   case"back":view="day";pf=null;draw();break;

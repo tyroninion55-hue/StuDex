@@ -61,11 +61,7 @@ function login(user,data,version){
  dueCheck();showApp();remindCheck();
 }
 function seed(){
- const d=td();
- return{tasks:[{id:uid(),title:"Finalize UI Colors",priority:"high",date:d,time:"09:00",status:"todo",notes:""},
- {id:uid(),title:"Change UI Colors",priority:"med",date:d,time:"10:00",status:"done",notes:""},
- {id:uid(),title:"Submit UI Colors Report",priority:"low",date:d,time:"11:00",status:"todo",notes:""}],
- entries:[],notifs:[{id:uid(),text:"Welcome to Studex. Your workspace is ready.",ts:Date.now(),read:false}]};
+ return{tasks:[],entries:[],notifs:[]};
 }
 
 /* ========== 3. DATA, NOTIFICATIONS & TOASTS ========== */
