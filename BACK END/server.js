@@ -31,7 +31,11 @@ const PUBLIC = path.join(__dirname, "..", "FRONT END");
 const SESSION_DAYS = 30;
 const MAX_BODY = 1024 * 1024; // 1 MB
 const PROD = E.NODE_ENV === "production";
-const TEXTBEE = { apiKey: E.TEXTBEE_API_KEY || "", deviceId: E.TEXTBEE_DEVICE_ID || "" };
+const TEXTBEE = {
+ apiKey: E.TEXTBEE_API_KEY || "",
+ deviceId: E.TEXTBEE_DEVICE_ID || "",
+ simSlotIndex: Number.isInteger(+E.TEXTBEE_SIM_SLOT_INDEX) && +E.TEXTBEE_SIM_SLOT_INDEX >= 0 && +E.TEXTBEE_SIM_SLOT_INDEX <= 7 ? +E.TEXTBEE_SIM_SLOT_INDEX : null,
+};
 const SMS_ON = !!TEXTBEE.apiKey;
 const SMS_DAILY_CAP = +E.SMS_DAILY_CAP || 10;
 
@@ -325,6 +329,7 @@ const normPhone = (p) => { const s = String(p || "").replace(/[^\d+]/g, ""); ret
 async function sendSms(to, body) {
   const payload = { recipients: [to], message: body.slice(0, 600) };
   if (TEXTBEE.deviceId) payload.deviceId = TEXTBEE.deviceId;
+  if (TEXTBEE.simSlotIndex !== null) payload.simSlotIndex = TEXTBEE.simSlotIndex;
   const r = await fetch("https://api.textbee.dev/api/v1/gateway/send-sms", {
     method: "POST",
     body: JSON.stringify(payload),

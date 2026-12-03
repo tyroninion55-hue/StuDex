@@ -32,3 +32,5 @@ The server must run all the time. Any host that runs Node 22 works (Railway, Ren
 4. In Studex open **Send schedule**, enter your phone in international format (`+639171234567`) and enable automatic texts.
 
 TextBee sends through the connected Android phone and its SIM. The phone must stay online and the TextBee app needs SMS permission. Daily and monthly limits depend on the TextBee plan (`SMS_DAILY_CAP` also limits automatic reminders on StuDex).
+
+To send SMS from a specific SIM card on a dual-SIM phone, set `TEXTBEE_SIM_SLOT_INDEX=1` in Render to send from SIM 2. Use `0` for SIM 1. Leave it unset to use the phone's preferred/default SIM.

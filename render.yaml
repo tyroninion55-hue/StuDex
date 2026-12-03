@@ -20,6 +20,8 @@ services:
         sync: false
       - key: SUPABASE_SERVICE_ROLE_KEY
         sync: false
+      - key: TEXTBEE_SIM_SLOT_INDEX
+        sync: false
     disk:
       name: studex-data
       mountPath: /var/data
