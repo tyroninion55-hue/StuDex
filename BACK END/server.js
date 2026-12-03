@@ -16,7 +16,17 @@ try {
 } catch (_) { /* no .env file is fine */ }
 const E = process.env;
 const PORT = +E.PORT || 3000;
-const DB_FILE = E.DB_FILE || path.join(__dirname, "studex.db");
+let DB_FILE = E.DB_FILE || path.join(__dirname, "studex.db");
+try {
+  fs.mkdirSync(path.dirname(DB_FILE), { recursive: true });
+  const writeProbe = path.join(path.dirname(DB_FILE), ".studex-write-test-" + process.pid);
+  fs.writeFileSync(writeProbe, "ok");
+  fs.unlinkSync(writeProbe);
+} catch (e) {
+  console.error("Database mount unavailable:", e.code || e.message);
+  DB_FILE = path.join(__dirname, "studex.db");
+  fs.mkdirSync(path.dirname(DB_FILE), { recursive: true });
+}
 const PUBLIC = path.join(__dirname, "..", "FRONT END");
 const SESSION_DAYS = 30;
 const MAX_BODY = 1024 * 1024; // 1 MB
@@ -26,7 +36,6 @@ const SMS_ON = !!(TWILIO.sid && TWILIO.token && (TWILIO.from || TWILIO.svc));
 const SMS_DAILY_CAP = +E.SMS_DAILY_CAP || 10;
 
 /* ---------- database ---------- */
-fs.mkdirSync(path.dirname(DB_FILE), { recursive: true });
 const db = new DatabaseSync(DB_FILE);
 db.exec(`
 PRAGMA journal_mode = WAL;
