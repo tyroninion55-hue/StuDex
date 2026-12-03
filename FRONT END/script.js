@@ -263,12 +263,13 @@ function drawSettings(){
    <small>Use international format. TextBee must be configured on the server.</small>
    <div style="margin-top:8px"><button class="btn2" data-a="smstest">Send test SMS</button></div>
   </div>
- <div class="sh" style="margin:18px 0 10px">Share &amp; sync</div>
- <div class="tiles">
-  <div class="tile t1"><div class="ic">${SI.send}</div><b>Send schedule</b><small>Text, copy or share your tasks for a day or week.</small><div class="ta"><button class="btn2" data-a="share">Send →</button></div></div>
-  <div class="tile t2"><div class="ic">${SI.down}</div><b>Calendar file</b><small>Download tasks and notes as .ics.</small><div class="ta"><button class="btn2" data-a="ics">Export →</button></div></div>
-  <div class="tile t3 wide"><div class="ic">${SI.cal}</div><div class="tx2"><b>Google Calendar</b><small><span class="dot ${gon?"on":""}"></span>${gon?"Connected. Changes sync automatically.":gid_?"Session expired. Reconnect to keep syncing.":"Two-way reminders on all your devices."}</small></div>
-   <div class="ta">${gid_?`<button class="btn2 dim" data-a="gout">Disconnect</button>`:""}<button class="btn2 ${gon?"on":"pri2"}" data-a="gcal">${gon?"Sync now ✓":gid_?"Reconnect":"Connect"}</button></div></div>
+ <div class="sh" style="margin:18px 0 10px">SMS reminders</div>
+ <div class="sms-status" style="display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center">
+  <div><b>TextBee SMS</b><small style="display:block;color:var(--mut);margin-top:4px">${st().sms?"Automatic task reminders are enabled.":"Automatic task reminders are disabled."}</small></div>
+  <button class="btn2 ${st().sms?"on":"pri2"}" data-a="smstoggle">${st().sms?"SMS on ✓":"Enable SMS"}</button>
+  <label for="smsphone" style="grid-column:1/-1">Phone number<input id="smsphone" type="tel" inputmode="tel" autocomplete="tel" value="${esc(st().phone||"")}" placeholder="+639171234567"></label>
+  <small style="color:var(--mut)">Use international format. TextBee sends through your connected Android phone.</small>
+  <button class="btn2" data-a="smstest">Send test SMS</button>
  </div>`;
 }
 
