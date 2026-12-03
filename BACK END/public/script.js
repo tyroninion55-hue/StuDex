@@ -317,7 +317,7 @@ function openEntry(id){
  <label>Title<input name="title" required value="${esc(e.title)}" placeholder="Note or assignment"></label>
  <label>Date<input type="date" name="date" required value="${e.date}"></label>
  <label>Details<textarea name="text" rows="3">${esc(e.text)}</textarea></label>
- <div class="acts">${id?`<button type="button" class="x" data-a="delent" data-id="${id}">Delete</button>`:""}<button type="button" class="g" data-a="close">Cancel</button><button type="submit" class="p">Save</button></div>`;
+ <div class="acts">${id?`<button type="button" class="x" data-a="delent" data-id="${id}">Delete</button>`:""}<button type="button" class="g" data-a="close">Cancel</button><button type="button" class="p">Save</button></div>`;
  dlg.showModal();
 }
 df.addEventListener("submit",e=>{
@@ -405,8 +405,6 @@ document.addEventListener("click",async ev=>{
   case"alerts":await toggleAlerts();break;
   case"lead":st().lead=+el.dataset.v;save();drawSettings();remindCheck();break;
   case"smslead":st().smsLead=+el.dataset.v;save();drawSettings();break;
-  case"smstoggle":{const phone=(($("#smsphone")?.value)||"").replace(/[\s()-]/g,"");if(!/^\+[0-9]{8,15}$/.test(phone))return toast("Enter a valid international phone number, like +639171234567.","err");const S=st();S.phone=phone;S.sms=!S.sms;S.tz=Intl.DateTimeFormat().resolvedOptions().timeZone;save();drawSettings();toast(S.sms?"SMS reminders enabled.":"SMS reminders disabled.",S.sms?"ok":"");break}
-  case"smstest":{const phone=(($("#smsphone")?.value)||"").replace(/[\s()-]/g,"");if(!/^\+[0-9]{8,15}$/.test(phone))return toast("Enter a valid international phone number first.","err");const S=st();S.phone=phone;S.tz=Intl.DateTimeFormat().resolvedOptions().timeZone;save();const btn=el;if(btn){btn.disabled=true;btn.innerHTML="<span>…</span> Sending"}try{const r=await api("/sms/test","POST",{});if(btn){btn.innerHTML="<span>✓</span> Sent";const n=$("#smssent");if(n)n.textContent=(r.sentWeek||0)+" sent this week"}toast("Test SMS sent.","ok");setTimeout(()=>{if(btn){btn.disabled=false;btn.innerHTML="<span>⌁</span> Send test"}},2500)}catch(e){if(btn){btn.disabled=false;btn.innerHTML="<span>⌁</span> Send test"}toast(e.error||"TextBee could not send the test SMS.","err")};break}
   case"ics":exportICS();break;
   case"back":view="day";pf=null;draw();break;
   case"proj":pf=el.dataset.p;draw();break;
@@ -546,8 +544,7 @@ async function sendAct(a){
   sNote(r.error||"TextBee could not send the schedule.");
  }
 }
-function refreshSmsStatus(){api("/sms/status").then(r=>{if(r.ok){const s=$("#smsstate"),n=$("#smssent");if(s)s.textContent=r.connected?"Connected":"Not connected";if(n)n.textContent=(r.sentWeek||0)+" sent this week"}}).catch(()=>{})}
-refreshSmsStatus();clearInterval(window.smsStatusTimer);window.smsStatusTimer=setInterval(refreshSmsStatus,30000);
+
 
 /* ========== 15. GOOGLE CALENDAR SYNC ========== */
 /* gAuth = sign in | gEvent = task to event | gSync = push changes | gOut = disconnect */

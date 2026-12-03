@@ -72,7 +72,6 @@ async function submitAuth(e){
 }
 function login(email){
  U=email;D=ls.get(DK(email),null)||seed();
- D.tasks=Array.isArray(D.tasks)?D.tasks:[];D.entries=Array.isArray(D.entries)?D.entries:[];D.notifs=Array.isArray(D.notifs)?D.notifs:[];
  const n=new Date();sel=td();cur={y:n.getFullYear(),m:n.getMonth()};filter="all";view="day";pf=null;
  dueCheck();showApp();remindCheck();syncSave();
 }
@@ -313,7 +312,7 @@ function openEntry(id){
  <label>Title<input name="title" required value="${esc(e.title)}" placeholder="Note or assignment"></label>
  <label>Date<input type="date" name="date" required value="${e.date}"></label>
  <label>Details<textarea name="text" rows="3">${esc(e.text)}</textarea></label>
- <div class="acts">${id?`<button type="button" class="x" data-a="delent" data-id="${id}">Delete</button>`:""}<button type="button" class="g" data-a="close">Cancel</button><button type="submit" class="p">Save</button></div>`;
+ <div class="acts">${id?`<button type="button" class="x" data-a="delent" data-id="${id}">Delete</button>`:""}<button type="button" class="g" data-a="close">Cancel</button><button type="button" class="p">Save</button></div>`;
  dlg.showModal();
 }
 df.addEventListener("submit",e=>{
@@ -400,9 +399,8 @@ document.addEventListener("click",async ev=>{
   case"gout":gOut();break;
   case"alerts":await toggleAlerts();break;
   case"lead":st().lead=+el.dataset.v;save();drawSettings();remindCheck();break;
-  case"smslead":st().smsLead=+el.dataset.v;save();drawSettings();break;
   case"smstoggle":{const phone=(($("#smsphone")?.value)||"").replace(/[\s()-]/g," ");if(!/^\+[0-9]{8,15}$/.test(phone))return toast("Enter a phone number in international format, like +639171234567.","err");const S=st();S.phone=phone;S.sms=!S.sms;S.tz=Intl.DateTimeFormat().resolvedOptions().timeZone;save();drawSettings();toast(S.sms?"SMS reminders enabled.":"SMS reminders disabled.",S.sms?"ok":"");break}
-  case"smstest":{const phone=(($("#smsphone")?.value)||"").replace(/[\s()-]/g,"");if(!/^\+[0-9]{8,15}$/.test(phone))return toast("Enter a valid international phone number first.","err");const S=st();S.phone=phone;S.tz=Intl.DateTimeFormat().resolvedOptions().timeZone;save();const btn=el;if(btn){btn.disabled=true;btn.innerHTML="<span>…</span> Sending"}try{const r=await api.call("/sms/test","POST",{});if(btn){btn.innerHTML="<span>✓</span> Sent";const n=$("#smssent");if(n)n.textContent=(r.sentWeek||0)+" sent this week"}toast("Test SMS sent.","ok");setTimeout(()=>{if(btn){btn.disabled=false;btn.innerHTML="<span>⌁</span> Send test"}},2500)}catch(e){if(btn){btn.disabled=false;btn.innerHTML="<span>⌁</span> Send test"}toast(e.message,"err")};break}
+  case"smstest":{const phone=(($("#smsphone")?.value)||"").replace(/[\s()-]/g,"");if(!/^\+[0-9]{8,15}$/.test(phone))return toast("Enter a valid international phone number first.","err");const S=st();S.phone=phone;S.tz=Intl.DateTimeFormat().resolvedOptions().timeZone;save();try{await api.call("/sms/test","POST",{});toast("Test SMS sent.","ok")}catch(e){toast(e.message,"err")};break}
   case"ics":exportICS();break;
   case"back":view="day";pf=null;draw();break;
   case"proj":pf=el.dataset.p;draw();break;
@@ -456,7 +454,7 @@ async function toggleAlerts(){
  if(p=== "granted"){try{new Notification("Studex alerts are on",{body:"You’ll be reminded while Studex is open."})}catch(e){}}else toast(location.protocol=== "file:"?"Alerts are on as in-app pop-ups. Open Studex from a web address for system notifications.":p=== "unsupported"?"Alerts are on as in-app pop-ups. Your browser doesn’t support system notifications.":"Alerts are on as in-app pop-ups. Allow notifications in browser site settings.","ok");save();drawNotifs();remindCheck();
 }
 function exportICS(){
- const S=st(),z=pad,f=ms=>{const d=new Date(ms);return d.getFullYear()+z(d.getMonth()+1)+z(d.getDate())+"T"+z(d.getHours())+z(d.getMinutes())+":00"};
+ const S=st(),z=pad,f=ms=>{const d=new Date(ms);return d.getFullYear()+z(d.getMonth()+1)+z(d.getDate())+"T"+z(d.getHours())+z(d.getMinutes())+"00"};
  const dd=ds=>ds.replace(/-/g,""),e=x=>String(x||"").replace(/\\/g,"\\\\").replace(/;/g,"\\;").replace(/,/g,"\\,").replace(/\r?\n/g,"\\n"),stamp=new Date().toISOString().replace(/[-:]|\.\d{3}/g,""),L=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Studex//Reminders//EN","CALSCALE:GREGORIAN"];
  const tasks=D.tasks.filter(t=>t.status!== "done");
  for(const t of tasks){const s=startMs(t),mins=[...new Set([S.lead,0])];L.push("BEGIN:VEVENT","UID:"+t.id+"@studex","DTSTAMP:"+stamp,"DTSTART:"+f(s),"DTEND:"+f(s+18e5),"SUMMARY:"+e(t.title));const desc=["Priority: "+pri(t)[0],t.notes].filter(Boolean).join("\n");if(desc)L.push("DESCRIPTION:"+e(desc));for(const m of mins)L.push("BEGIN:VALARM","ACTION:DISPLAY","DESCRIPTION:"+e(t.title),"TRIGGER:"+(m?"-PT"+m+"M":"PT0M"),"END:VALARM");L.push("END:VEVENT")}
@@ -478,9 +476,7 @@ async function gAuth(){if(!/^https?:$/.test(location.protocol)){gMsg("Google sig
 function gEvent(t){const s=startMs(t),tz=Intl.DateTimeFormat().resolvedOptions().timeZone,L=ms=>{const d=new Date(ms);return iso(d)+"T"+pad(d.getHours())+":"+pad(d.getMinutes())+":00"};return{summary:t.title,description:["Priority: "+pri(t)[0],t.notes].filter(Boolean).join("\n"),start:{dateTime:L(s),timeZone:tz},end:{dateTime:L(s+18e5),timeZone:tz},reminders:{useDefault:false,overrides:[...new Set([st().lead,0])].map(m=>({method:"popup",minutes:m}))}}}
 async function gApi(m,id,body){const r=await fetch("https://www.googleapis.com/calendar/v3/calendars/primary/events"+(id?"/"+id:""),{method:m,headers:{Authorization:"Bearer "+G.tok,"Content-Type":"application/json"},body:body?JSON.stringify(body):undefined});if(r.status===401){G.tok=null;throw new Error("auth")}return r}
 const gGone=r=>r.ok||r.status===404||r.status===410;
-async function gSync(manual){if(G.busy||!gOK())return;clearTimeout(gT);G.busy=true;let n=0,bad=0;try{for(const t of D.tasks){const g=gid(t.id);if(t.status=== "done"){if(t.gs&&gGone(await gApi("DELETE",g))){t.gs=false;t.gh="";n++}continue}const b=gEvent(t),h=JSON.stringify(b);if(t.gs&&t.gh===h)continue;let r=await gApi("PUT",g,{...b,id:g,status:"confirmed"});if(r.status===404)r=await gApi("POST","",{...b,id:g});if(r.ok){t.gs=true;t.gh=h;n++}else bad++}for(const id of(D.gdel||[]).slice())if(gGone(await gApi("DELETE",gid(id)))){D.gdel=D.gdel.filter(x=>x!==id);n++}else bad++}catch(e){bad++;if(e.message=== "auth")toast("Google session expired. Click Sync now to reconnect.","err");else toast("Google Calendar sync failed. Check your connection.","err")}if(manual||bad)toast(`Google Calendar: ${n} change${n===1?"":"s"} synced${bad?`, ${bad} failed`:""}.`,bad?"err":"ok");save();G.busy=false;drawNotifs()}
+async function gSync(manual){if(G.busy||!D)return;if(!gOK()){if(!manual||!(await gAuth()))return}G.busy=true;let n=0,bad=0;try{for(const t of D.tasks){const g=gid(t.id);if(t.status=== "done"){if(t.gs&&gGone(await gApi("DELETE",g))){t.gs=false;t.gh="";n++}continue}const b=gEvent(t),h=JSON.stringify(b);if(t.gs&&t.gh===h)continue;let r=await gApi("PUT",g,{...b,id:g,status:"confirmed"});if(r.status===404)r=await gApi("POST","",{...b,id:g});if(r.ok){t.gs=true;t.gh=h;n++}else bad++}for(const id of(D.gdel||[]).slice())if(gGone(await gApi("DELETE",gid(id)))){D.gdel=D.gdel.filter(x=>x!==id);n++}else bad++}catch(e){bad++;if(e.message=== "auth")toast("Google session expired. Click Sync now to reconnect.","err");else toast("Google Calendar sync failed. Check your connection.","err")}if(manual||bad)toast(`Google Calendar: ${n} change${n===1?"":"s"} synced${bad?`, ${bad} failed`:""}.`,bad?"err":"ok");save();G.busy=false;drawNotifs()}
 let gT;function gSchedule(){if(G.busy||!gOK())return;clearTimeout(gT);gT=setTimeout(()=>gSync(false),1500)}
 function gOut(){try{if(G.tok&&window.google)google.accounts.oauth2.revoke(G.tok)}catch(e){}G.tok=null;ls.set(GK,"");D.tasks.forEach(t=>{t.gs=false;t.gh=""});D.gdel=[];save();toast("Disconnected from Google Calendar. Events already created stay in your calendar.");drawNotifs()}
-function refreshSmsStatus(){api.call("/sms/status").then(r=>{const s=$("#smsstate"),n=$("#smssent");if(s)s.textContent=r.connected?"Connected":"Not connected";if(n)n.textContent=(r.sentWeek||0)+" sent this week"}).catch(()=>{})}
-refreshSmsStatus();clearInterval(window.smsStatusTimer);window.smsStatusTimer=setInterval(refreshSmsStatus,30000);
 

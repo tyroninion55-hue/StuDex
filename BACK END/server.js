@@ -199,7 +199,6 @@ function serveStatic(req, res, urlPath) {
 /* ---------- validation ---------- */
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const validData = (d) => d && typeof d === "object" && !Array.isArray(d) && Array.isArray(d.tasks) && Array.isArray(d.entries) && Array.isArray(d.notifs);
-const normalizeData = (d) => d && typeof d === "object" ? { ...d, tasks: Array.isArray(d.tasks) ? d.tasks : [], entries: Array.isArray(d.entries) ? d.entries : [], notifs: Array.isArray(d.notifs) ? d.notifs : [] } : null;
 const cleanName = (n, email) => String(n || "").trim().slice(0, 60) || email.split("@")[0];
 
 /* ---------- API ---------- */
@@ -281,11 +280,10 @@ async function api(req, res, route) {
   }
   if (route === "/data" && method === "PUT") {
     const b = await readJson(req);
-    const data = normalizeData(b.data);
-    if (!validData(data)) return send(res, 400, { error: "Invalid data." });
+    if (!validData(b.data)) return send(res, 400, { error: "Invalid data." });
     const cur = await q.getData.get(user.id), curV = cur ? cur.version : 0;
-    if (Number.isInteger(b.version) && b.version !== curV && cur) return send(res, 409, { error: "Out of date.", data: normalizeData(JSON.parse(cur.json)), version: curV });
-    const json = JSON.stringify(data);
+    if (Number.isInteger(b.version) && b.version !== curV && cur) return send(res, 409, { error: "Out of date.", data: JSON.parse(cur.json), version: curV });
+    const json = JSON.stringify(b.data);
     if (json.length > MAX_BODY) return send(res, 413, { error: "Too much data." });
     if (cur) await q.setData.run(json, curV + 1, Date.now(), user.id); else await q.addData.run(user.id, json, 1, Date.now());
     return send(res, 200, { version: curV + 1 });
@@ -306,32 +304,22 @@ async function api(req, res, route) {
     return send(res, 200, { ok: true }, { "Set-Cookie": cookie(req, "", 0) });
   }
   if (route === "/sms/test" && method === "POST") {
-    if (!SMS_ON) return send(res, 501, { error: "SMS isn’t set up on this server yet." });
     if (limited("smstest:" + user.id, 3, 36e5)) return send(res, 429, { error: "Test limit reached. Try again in an hour." });
     const d = await q.getData.get(user.id), set = d ? JSON.parse(d.json).set || {} : {};
     const to = normPhone(set.phone);
     if (!to) return send(res, 400, { error: "Save a phone number in international format (like +639171234567) first." });
-    try {
-      await sendSms(to, "Studex: SMS reminders are working.");
-      const now = Date.now(); await q.smsAdd.run(user.id, "test", "test:" + now, now);
-      const count = await q.smsCount.get(user.id, now - 7 * 864e5);
-      return send(res, 200, { ok: true, sentWeek: count.n });
-    } catch (e) { return send(res, 502, { error: "The SMS provider rejected the message: " + e.message }); }
+    try { await sendSms(to, "Studex: SMS reminders are working."); return send(res, 200, { ok: true }); }
+    catch (e) { return send(res, 502, { error: "The SMS provider rejected the message: " + e.message }); }
   }
   if (route === "/sms/schedule" && method === "POST") {
-    if (!SMS_ON) return send(res, 501, { error: "SMS isn’t set up on this server yet." });
     if (limited("smschedule:" + user.id, 5, 36e5)) return send(res, 429, { error: "Too many schedule texts. Try again later." });
     const b = await readJson(req);
     const to = normPhone(b.phone);
     if (!to) return send(res, 400, { error: "Enter a phone number in international format (like +639171234567)." });
     const message = String(b.message || "").trim().slice(0, 600);
     if (!message) return send(res, 400, { error: "There is no schedule message to send." });
-    try {
-      await sendSms(to, message);
-      const now = Date.now(); await q.smsAdd.run(user.id, "schedule", "schedule:" + now, now);
-      const count = await q.smsCount.get(user.id, now - 7 * 864e5);
-      return send(res, 200, { ok: true, sentWeek: count.n });
-    } catch (e) { return send(res, 502, { error: "The SMS provider rejected the message: " + e.message }); }
+    try { await sendSms(to, message); return send(res, 200, { ok: true }); }
+    catch (e) { return send(res, 502, { error: "The SMS provider rejected the message: " + e.message }); }
   }
   if (route === "/sms/status" && method === "GET") {
     const after = Date.now() - 7 * 864e5;
@@ -412,26 +400,22 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-/* ---------- admin command and startup ---------- */
+/* ---------- admin command: node server.js reset-password you@example.com NewPassword123 ---------- */
 if (process.argv[2] === "reset-password") {
-  (async () => {
-    const [email, pw] = [String(process.argv[3] || "").toLowerCase(), String(process.argv[4] || "")];
-    const u = await q.userByEmail.get(email);
-    if (!u) { console.error("No account with that email."); process.exit(1); }
-    if (pw.length < 8 || pw.length > 200) { console.error("Password must be 8 to 200 characters."); process.exit(1); }
-    const { salt, hash } = await hashPw(pw);
-    await q.setPw.run(salt, hash, u.id);
-    await q.delAllSess.run(u.id);
-    console.log("Password reset. All sessions were signed out.");
+  const [email, pw] = [String(process.argv[3] || "").toLowerCase(), String(process.argv[4] || "")];
+  const u = q.userByEmail.get(email);
+  if (!u) { console.error("No account with that email."); process.exit(1); }
+  if (pw.length < 8) { console.error("Password must be at least 8 characters."); process.exit(1); }
+  hashPw(pw).then(({ salt, hash }) => {
+    q.setPw.run(salt, hash, u.id);
+    q.delAllSess.run(u.id);
+    console.log("Password reset. All sessions for", email, "were signed out.");
     process.exit(0);
-  })().catch((e) => { console.error(e); process.exit(1); });
+  });
 } else if (require.main === module) {
   server.listen(PORT, () => {
-    console.log("Studex running at http://localhost:" + PORT + " (SMS reminders: " + (SMS_ON ? "on" : "off") + ")");
-    if (SMS_ON) {
-      smsTick().catch((e) => console.error(e));
-      setInterval(() => smsTick().catch((e) => console.error(e)), 60000).unref();
-    }
+    console.log(`Studex running at http://localhost:${PORT}  (SMS reminders: ${SMS_ON ? "on" : "off"})`);
+    if (SMS_ON) setInterval(() => smsTick().catch((e) => console.error(e)), 60000).unref();
   });
 }
 module.exports = { server, zonedMs, normPhone };
