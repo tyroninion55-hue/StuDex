@@ -302,7 +302,7 @@ function openTask(id,pre={}){
  <label>Status<select name="status">${[["todo","To do"],["ongoing","Ongoing"],["done","Done"]].map(([v,l])=>`<option value="${v}" ${t.status===v?"selected":""}>${l}</option>`).join("")}</select></label></div>
  <div class="two"><label>Date<input type="date" name="date" required value="${t.date}"></label><label>Time<input type="time" name="time" required value="${t.time}"></label></div>
  <label>Notes<textarea name="notes" rows="3">${esc(t.notes)}</textarea></label>
- <div class="acts">${id?`<button type="button" class="x" data-a="deltask" data-id="${id}">Delete</button>`:""}<button type="button" class="g" data-a="close">Cancel</button><button type="submit" class="p">Save</button></div>`;
+ <div class="acts">${id?`<button type="button" class="x" data-a="deltask" data-id="${id}">Delete</button>`:""}<button type="button" class="g" data-a="close">Cancel</button><button type="button" class="p" data-a="saveitem">Save</button></div>`;
  dlg.showModal();
 }
 function openEntry(id){
@@ -312,26 +312,29 @@ function openEntry(id){
  <label>Title<input name="title" required value="${esc(e.title)}" placeholder="Note or assignment"></label>
  <label>Date<input type="date" name="date" required value="${e.date}"></label>
  <label>Details<textarea name="text" rows="3">${esc(e.text)}</textarea></label>
- <div class="acts">${id?`<button type="button" class="x" data-a="delent" data-id="${id}">Delete</button>`:""}<button type="button" class="g" data-a="close">Cancel</button><button type="submit" class="p">Save</button></div>`;
+ <div class="acts">${id?`<button type="button" class="x" data-a="delent" data-id="${id}">Delete</button>`:""}<button type="button" class="g" data-a="close">Cancel</button><button type="button" class="p" data-a="saveitem">Save</button></div>`;
  dlg.showModal();
 }
-df.addEventListener("submit",e=>{
- e.preventDefault();if(df.dataset.k==="sms")return;
+function saveDialog(){
+ if(!D||df.dataset.k==="sms")return;
  const f=Object.fromEntries(new FormData(df)),id=df.dataset.id;
  if(df.dataset.k==="task"){
-  const t={title:f.title.trim(),priority:f.priority,date:f.date,time:f.time,status:f.status,notes:f.notes.trim()};
-  if(!t.title)return;
-  if(id){const o=D.tasks.find(x=>x.id===id);if(o.status!=="done"&&t.status==="done")notify(`You completed “${t.title}”. Nice work.`);Object.assign(o,t,{nd:o.date===t.date?o.nd:false})}
+  const t={title:String(f.title||"").trim(),priority:f.priority||"med",date:f.date||sel,time:f.time||"09:00",status:f.status||"todo",notes:String(f.notes||"").trim()};
+  if(!t.title||!t.date||!t.time){toast("Add a title, date, and time before saving.","err");return}
+  if(id){const o=D.tasks.find(x=>x.id===id);if(o&&o.status!=="done"&&t.status=== "done")notify(`You completed “${t.title}”. Nice work.`);if(o)Object.assign(o,t,{nd:o.date===t.date?o.nd:false})}
   else{D.tasks.push({id:uid(),...t});notify(`New task added: “${t.title}”.`)}
   sel=t.date;
- }else{
-  const en={title:f.title.trim(),text:f.text.trim(),date:f.date};
-  if(!en.title)return;
-  if(id)Object.assign(D.entries.find(x=>x.id===id),en);else D.entries.push({id:uid(),...en});
+ }else if(df.dataset.k==="entry"){
+  const en={title:String(f.title||"").trim(),text:String(f.text||"").trim(),date:f.date||sel};
+  if(!en.title||!en.date){toast("Add a title and date before saving.","err");return}
+  if(id){const o=D.entries.find(x=>x.id===id);if(o)Object.assign(o,en)}else D.entries.push({id:uid(),...en});
   sel=en.date;
- }
+ }else return;
  const d=pd(sel);cur={y:d.getFullYear(),m:d.getMonth()};
  save();dlg.close();dueCheck();draw();
+}
+df.addEventListener("submit",e=>{
+ e.preventDefault();saveDialog();
 });
 
 
@@ -366,6 +369,7 @@ document.addEventListener("click",async ev=>{
   case"add":openTask(null,el.dataset.t?{time:el.dataset.t}:{});break;
   case"edit":openTask(id);break;
   case"close":dlg.close();break;
+  case"saveitem":saveDialog();break;
   case"menu":showMenu(el,`<button data-a="toggle" data-id="${id}">${t.status==="done"?"Mark as to do":"Mark as done"}</button>${t.status==="ongoing"?"":`<button data-a="ongo" data-id="${id}">Mark ongoing</button>`}<button data-a="edit" data-id="${id}">Edit</button><button data-a="deltask" data-id="${id}" class="dg">Delete</button>`);break;
   case"toggle":if(t.status!=="done")notify(`You completed “${t.title}”. Nice work.`);t.status=t.status==="done"?"todo":"done";save();draw();break;
   case"ongo":t.status="ongoing";save();draw();break;
