@@ -337,7 +337,7 @@ function saveDialog(){
   sel=en.date;
  }else return;
  const d=pd(sel);cur={y:d.getFullYear(),m:d.getMonth()};
- save();dlg.close();dueCheck();draw();
+ save();dlg.close();dueCheck();draw();syncSave();
 }
 df.addEventListener("submit",e=>{e.preventDefault();saveDialog()});
 
@@ -445,7 +445,7 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape"){menu.hidden=true;cl
 /* ========== 13. REMINDERS & CALENDAR FILE (.ics) ========== */
 /* remindCheck = fires alerts | toggleAlerts = browser permission | exportICS = download calendar file */
 const LEADS=[[0,"At start time"],[5,"5 min before"],[10,"10 min before"],[30,"30 min before"],[60,"1 hour before"],[1440,"1 day before"]];
-const st=()=>D.set||(D.set={lead:10,smsLead:10,alerts:false,sms:false,phone:""});
+const st=()=>{if(!D)return{lead:10,smsLead:10,alerts:false,sms:false,phone:""};const S=D.set||(D.set={});S.lead=Number.isFinite(S.lead)?S.lead:10;S.smsLead=Number.isFinite(S.smsLead)?S.smsLead:S.lead;S.alerts=!!S.alerts;S.sms=!!S.sms;S.phone=String(S.phone||"");return S};
 const canN=()=>"Notification" in window;
 function startMs(t){const[h,m]=t.time.split(":").map(Number),d=pd(t.date);d.setHours(h,m,0,0);return d.getTime()}
 function remindCheck(){
