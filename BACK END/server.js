@@ -26,6 +26,7 @@ const SMS_ON = !!(TWILIO.sid && TWILIO.token && (TWILIO.from || TWILIO.svc));
 const SMS_DAILY_CAP = +E.SMS_DAILY_CAP || 10;
 
 /* ---------- database ---------- */
+fs.mkdirSync(path.dirname(DB_FILE), { recursive: true });
 const db = new DatabaseSync(DB_FILE);
 db.exec(`
 PRAGMA journal_mode = WAL;
@@ -177,7 +178,10 @@ async function api(req, res, route) {
     if (!(req.headers["content-type"] || "").startsWith("application/json") && method !== "DELETE") return send(res, 415, { error: "Unsupported content type." });
   }
 
-  if (route === "/health" && method === "GET") return send(res, 200, { ok: true, sms: SMS_ON });
+  if (route === "/health" && method === "GET") {
+    const persistent = DB_FILE.startsWith("/var/data/") || DB_FILE.startsWith("/data/");
+    return send(res, 200, { ok: true, sms: SMS_ON, database: DB_FILE, persistent });
+  }
 
   if (route === "/signup" && method === "POST") {
     if (limited("signup:" + ip(req), 10, 36e5)) return send(res, 429, { error: "Too many sign-ups from this network. Try again later." });
