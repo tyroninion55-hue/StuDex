@@ -321,6 +321,11 @@ async function api(req, res, route) {
     try { await sendSms(to, message); return send(res, 200, { ok: true }); }
     catch (e) { return send(res, 502, { error: "The SMS provider rejected the message: " + e.message }); }
   }
+  if (route === "/sms/status" && method === "GET") {
+    const after = Date.now() - 7 * 864e5;
+    const count = await q.smsCount.get(user.id, after);
+    return send(res, 200, { ok: SMS_ON, connected: SMS_ON, sentWeek: count.n });
+  }
   return send(res, 404, { error: "Not found." });
 }
 
@@ -361,7 +366,7 @@ async function smsTick() {
       let data; try { data = JSON.parse(row.json); } catch (_) { continue; }
       const S = data.set || {}, to = normPhone(S.phone);
       if (!S.sms || !to) continue;
-      const lead = Number.isFinite(S.lead) ? S.lead : 10, tz = S.tz || E.DEFAULT_TZ || "UTC";
+      const lead = Number.isFinite(S.smsLead) ? S.smsLead : (Number.isFinite(S.lead) ? S.lead : 10), tz = S.tz || E.DEFAULT_TZ || "UTC";
       for (const t of data.tasks) {
         if (!t || t.status === "done" || !/^\d{4}-\d{2}-\d{2}$/.test(t.date) || !/^\d{2}:\d{2}$/.test(t.time || "")) continue;
         const start = zonedMs(t.date, t.time, tz);

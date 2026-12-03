@@ -20,7 +20,7 @@ async function syncSave(){
  catch(e){if(e.status===409){try{const r=await api.call("/data");D=r.data||D;serverVersion=r.version||0;draw();await syncSave()}catch(_){} }}
  finally{saveBusy=false;if(saveQueued){saveQueued=false;syncSave()}}
 }
-const $=s=>document.querySelector(s),root=$("#root"),dlg=$("#dlg"),df=$("#df"),menu=$("#menu");
+const $=s=>document.querySelector(s),root=$("#root"),dlg=$("#df"),menu=$("#menu");
 const pad=n=>String(n).padStart(2,"0"),iso=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
 const pd=s=>{const[a,b,c]=s.split("-").map(Number);return new Date(a,b-1,c)};
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -246,32 +246,31 @@ const SI={
  down:'<svg viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>',
  pulse:'<svg viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>',
  cal:'<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M8 3v4M16 3v4M3.5 10h17"/></svg>'};
-const LEAD_S={0:"On time",10:"10 min",30:"30 min",60:"1 hour",1440:"1 day"};
+const LEAD_S={0:"On time",5:"5 min",10:"10 min",30:"30 min",60:"1 hour",1440:"1 day"};
 function drawSettings(){
  const el=$("#settings");if(!el)return;
- const sup=canN(),native=sup&&Notification.permission==="granted",on=!!st().alerts,gid_=ls.get(GK,""),gon=gOK();
- el.innerHTML=`<div class="ph"><h2>Reminders &amp; sync</h2></div>
+ const sup=canN(),native=sup&&Notification.permission=== "granted",on=!!st().alerts;
+ const smsOn=!!st().sms;
+ const smsLead=Number.isFinite(st().smsLead)?st().smsLead:st().lead;
+ const leadChips=LEADS.map(([v,l])=>`<button class="chip" data-a="smslead" data-v="${v}" aria-pressed="${smsLead===v}" title="${l}">${LEAD_S[v]||l}</button>`).join("");
+ el.innerHTML=`<div class="ph"><h2>Reminders and sync</h2></div>
  <div class="alr ${on?"live":""}">
   <div class="ic">${SI.bell}</div>
-  <div class="ht"><b>Browser alerts</b><small>${on?(native?"On. You’ll get a system alert before each task.":"On. Reminders pop up inside Studex (system alerts are blocked here)."):"Get a pop-up while Studex is open."}</small></div>
+  <div class="ht"><b>Browser alerts</b><small>${on?(native?"You’ll get a system alert before each task.":"On. Reminders pop up inside Studex."):"Get a text even when your browser is closed."}</small></div>
   <button class="btn2 ${on?"on":"pri2"}" data-a="alerts" aria-pressed="${on}">${on?"On ✓":"Enable"}</button>
-  <div class="lead"><span>Remind me</span><div class="chips" role="group" aria-label="Reminder lead time">${LEADS.map(([v,l])=>`<button class="chip" data-a="lead" data-v="${v}" aria-pressed="${st().lead===v}" title="${l}">${LEAD_S[v]||l}</button>`).join("")}</div></div>
+  <div class="lead"><span>Remind me</span><div class="chips">${LEADS.map(([v,l])=>`<button class="chip" data-a="lead" data-v="${v}" aria-pressed="${st().lead===v}" title="${l}">${LEAD_S[v]||l}</button>`).join("")}</div></div>
  </div>
- <div class="sms-settings" style="margin:18px 0">
-   <label for="smsphone"><b>SMS phone number</b></label>
-   <div style="display:flex;gap:8px;margin-top:6px"><input id="smsphone" type="tel" inputmode="tel" autocomplete="tel" value="${esc(st().phone||"")}" placeholder="+639171234567" style="flex:1"><button class="btn2 ${st().sms?"on":"pri2"}" data-a="smstoggle">${st().sms?"SMS on ✓":"Enable SMS"}</button></div>
-   <small>Use international format. TextBee must be configured on the server.</small>
-   <div style="margin-top:8px"><button class="btn2" data-a="smstest">Send test SMS</button></div>
-  </div>
- <div class="sh" style="margin:18px 0 10px">SMS reminders</div>
- <div class="sms-status" style="display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center">
-  <div><b>TextBee SMS</b><small style="display:block;color:var(--mut);margin-top:4px">${st().sms?"Automatic task reminders are enabled.":"Automatic task reminders are disabled."}</small></div>
-  <button class="btn2 ${st().sms?"on":"pri2"}" data-a="smstoggle">${st().sms?"SMS on ✓":"Enable SMS"}</button>
-  <label for="smsphone" style="grid-column:1/-1">Phone number<input id="smsphone" type="tel" inputmode="tel" autocomplete="tel" value="${esc(st().phone||"")}" placeholder="+639171234567"></label>
-  <small style="color:var(--mut)">Use international format. TextBee sends through your connected Android phone.</small>
-  <button class="btn2" data-a="smstest">Send test SMS</button>
+ <div class="smsr ${smsOn?"live":""}">
+  <div class="ic">${SI.send}</div>
+  <div class="ht"><b>SMS reminders</b><small>${smsOn?"Get a text before every task.":"Get a text even when your browser is closed."}</small></div>
+  <button class="btn2 ${smsOn?"on":"pri2"}" data-a="smstoggle" aria-pressed="${smsOn}">${smsOn?"On ✓":"Enable"}</button>
+  <div class="lead"><span>Remind me</span><div class="chips">${leadChips}</div></div>
+  <label class="smsphone" for="smsphone">Phone number<div class="phone-row"><span class="phone-icon">☎</span><input id="smsphone" type="tel" inputmode="tel" autocomplete="tel" value="${esc(st().phone||"")}" placeholder="+63 9XX XXX XXXX"><button type="button" class="test-sms" data-a="smstest"><span>⌁</span> Send test</button></div></label>
+  <div class="sms-foot"><span><i></i><b id="smsstate">${smsOn?"Connected":"Not connected"}</b></span><small id="smssent">0 sent this week</small></div>
  </div>`;
+ api.call("/sms/status").then(r=>{const s=$("#smsstate"),n=$("#smssent");if(s)s.textContent=r.connected?"Connected":"Not connected";if(n)n.textContent=(r.sentWeek||0)+" sent this week"}).catch(()=>{});
 }
+
 
 /* ========== 10. CALENDAR PANEL ========== */
 /* month grid + notes / assignments for the selected day */
@@ -438,8 +437,8 @@ const s=ls.get(SK,null);
 if(s){api.call("/me").then(r=>{U=r.user.email;D=r.data||seed();serverVersion=r.version||0;ls.set(DK(U),D);ls.set(UK,Object.assign(ls.get(UK,{}),{[U]:r.user}));login(U)}).catch(()=>{try{localStorage.removeItem(SK)}catch(e){}showAuth()})}else showAuth();
 
 /* ========== 13. REMINDERS & CALENDAR FILE (.ics) ========== */
-const LEADS=[[0,"At start time"],[10,"10 min before"],[30,"30 min before"],[60,"1 hour before"],[1440,"1 day before"]];
-const st=()=>D.set||(D.set={lead:10,alerts:false,phone:""});
+const LEADS=[[0,"At start time"],[5,"5 min before"],[10,"10 min before"],[30,"30 min before"],[60,"1 hour before"],[1440,"1 day before"]];
+const st=()=>D.set||(D.set={lead:10,smsLead:10,alerts:false,sms:false,phone:""});
 const canN=()=>"Notification" in window;
 function startMs(t){const[h,m]=t.time.split(":").map(Number),d=pd(t.date);d.setHours(h,m,0,0);return d.getTime()}
 function remindCheck(){

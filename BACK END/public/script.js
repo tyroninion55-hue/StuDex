@@ -251,27 +251,31 @@ const SI={
  down:'<svg viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>',
  pulse:'<svg viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>',
  cal:'<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M8 3v4M16 3v4M3.5 10h17"/></svg>'};
-const LEAD_S={0:"On time",10:"10 min",30:"30 min",60:"1 hour",1440:"1 day"};
+const LEAD_S={0:"On time",5:"5 min",10:"10 min",30:"30 min",60:"1 hour",1440:"1 day"};
 function drawSettings(){
  const el=$("#settings");if(!el)return;
- const sup=canN(),native=sup&&Notification.permission==="granted",on=!!st().alerts,gid_=ls.get(GK,""),gon=gOK();
- el.innerHTML=`<div class="ph"><h2>Reminders &amp; sync</h2></div>
+ const sup=canN(),native=sup&&Notification.permission=== "granted",on=!!st().alerts;
+ const smsOn=!!st().sms;
+ const smsLead=Number.isFinite(st().smsLead)?st().smsLead:st().lead;
+ const leadChips=LEADS.map(([v,l])=>`<button class="chip" data-a="smslead" data-v="${v}" aria-pressed="${smsLead===v}" title="${l}">${LEAD_S[v]||l}</button>`).join("");
+ el.innerHTML=`<div class="ph"><h2>Reminders and sync</h2></div>
  <div class="alr ${on?"live":""}">
   <div class="ic">${SI.bell}</div>
-  <div class="ht"><b>Browser alerts</b><small>${on?(native?"On. You’ll get a system alert before each task.":"On. Reminders pop up inside Studex (system alerts are blocked here)."):"Get a pop-up while Studex is open."}</small></div>
+  <div class="ht"><b>Browser alerts</b><small>${on?(native?"You’ll get a system alert before each task.":"On. Reminders pop up inside Studex."):"Get a text even when your browser is closed."}</small></div>
   <button class="btn2 ${on?"on":"pri2"}" data-a="alerts" aria-pressed="${on}">${on?"On ✓":"Enable"}</button>
-  <div class="lead"><span>Remind me</span><div class="chips" role="group" aria-label="Reminder lead time">${LEADS.map(([v,l])=>`<button class="chip" data-a="lead" data-v="${v}" aria-pressed="${st().lead===v}" title="${l}">${LEAD_S[v]||l}</button>`).join("")}</div></div>
+  <div class="lead"><span>Remind me</span><div class="chips">${LEADS.map(([v,l])=>`<button class="chip" data-a="lead" data-v="${v}" aria-pressed="${st().lead===v}" title="${l}">${LEAD_S[v]||l}</button>`).join("")}</div></div>
  </div>
- <div class="sh" style="margin:18px 0 10px">SMS reminders</div>
- <div class="sms-status" style="display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center">
-  <div><b>TextBee SMS</b><small style="display:block;color:var(--mut);margin-top:4px">${st().sms?"Automatic task reminders are enabled.":"Automatic task reminders are disabled."}</small></div>
-  <button class="btn2 ${st().sms?"on":"pri2"}" data-a="smstoggle">${st().sms?"SMS on ✓":"Enable SMS"}</button>
-  <label for="smsphone" style="grid-column:1/-1">Phone number<input id="smsphone" type="tel" inputmode="tel" autocomplete="tel" value="${esc(st().phone||"")}" placeholder="+639171234567"></label>
-  <small style="color:var(--mut)">Use international format. TextBee sends through your connected Android phone.</small>
-  <button class="btn2" data-a="smstest">Send test SMS</button>
- </div>
+ <div class="smsr ${smsOn?"live":""}">
+  <div class="ic">${SI.send}</div>
+  <div class="ht"><b>SMS reminders</b><small>${smsOn?"Get a text before every task.":"Get a text even when your browser is closed."}</small></div>
+  <button class="btn2 ${smsOn?"on":"pri2"}" data-a="smstoggle" aria-pressed="${smsOn}">${smsOn?"On ✓":"Enable"}</button>
+  <div class="lead"><span>Remind me</span><div class="chips">${leadChips}</div></div>
+  <label class="smsphone" for="smsphone">Phone number<div class="phone-row"><span class="phone-icon">☎</span><input id="smsphone" type="tel" inputmode="tel" autocomplete="tel" value="${esc(st().phone||"")}" placeholder="+63 9XX XXX XXXX"><button type="button" class="test-sms" data-a="smstest"><span>⌁</span> Send test</button></div></label>
+  <div class="sms-foot"><span><i></i><b id="smsstate">${smsOn?"Connected":"Not connected"}</b></span><small id="smssent">0 sent this week</small></div>
  </div>`;
+ api("/sms/status").then(r=>{if(r.ok){const s=$("#smsstate"),n=$("#smssent");if(s)s.textContent=r.connected?"Connected":"Not connected";if(n)n.textContent=(r.sentWeek||0)+" sent this week"}}).catch(()=>{});
 }
+
 
 /* ========== 10. CALENDAR PANEL ========== */
 /* month grid + notes / assignments for the selected day */
@@ -313,7 +317,7 @@ function openEntry(id){
  <label>Title<input name="title" required value="${esc(e.title)}" placeholder="Note or assignment"></label>
  <label>Date<input type="date" name="date" required value="${e.date}"></label>
  <label>Details<textarea name="text" rows="3">${esc(e.text)}</textarea></label>
- <div class="acts">${id?`<button type="button" class="x" data-a="delent" data-id="${id}">Delete</button>`:""}<button type="button" class="g" data-a="close">Cancel</button><button class="p">Save</button></div>`;
+ <div class="acts">${id?`<button type="button" class="x" data-a="delent" data-id="${id}">Delete</button>`:""}<button type="button" class="g" data-a="close">Cancel</button><button type="button" class="p">Save</button></div>`;
  dlg.showModal();
 }
 df.addEventListener("submit",e=>{
@@ -400,6 +404,7 @@ document.addEventListener("click",async ev=>{
   case"gout":gOut();break;
   case"alerts":await toggleAlerts();break;
   case"lead":st().lead=+el.dataset.v;save();drawSettings();remindCheck();break;
+  case"smslead":st().smsLead=+el.dataset.v;save();drawSettings();break;
   case"ics":exportICS();break;
   case"back":view="day";pf=null;draw();break;
   case"proj":pf=el.dataset.p;draw();break;
@@ -436,8 +441,8 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape"){menu.hidden=true;cl
 
 /* ========== 13. REMINDERS & CALENDAR FILE (.ics) ========== */
 /* remindCheck = fires alerts | toggleAlerts = browser permission | exportICS = download calendar file */
-const LEADS=[[0,"At start time"],[10,"10 min before"],[30,"30 min before"],[60,"1 hour before"],[1440,"1 day before"]];
-const st=()=>D.set||(D.set={lead:10,alerts:false});
+const LEADS=[[0,"At start time"],[5,"5 min before"],[10,"10 min before"],[30,"30 min before"],[60,"1 hour before"],[1440,"1 day before"]];
+const st=()=>D.set||(D.set={lead:10,smsLead:10,alerts:false,sms:false,phone:""});
 const canN=()=>"Notification" in window;
 function startMs(t){const[h,m]=t.time.split(":").map(Number),d=pd(t.date);d.setHours(h,m,0,0);return d.getTime()}
 function remindCheck(){
@@ -489,7 +494,7 @@ function exportICS(){
   if(n.text)L.push("DESCRIPTION:"+e(n.text));L.push("END:VEVENT");
  }
  L.push("END:VCALENDAR");
- const out=L.map(l=>l.length>73?l.match(/.{1,73}/g).join("\r\n "):l).join("\r\n")+"\r\n";
+ const out=L.map(l=>l.length>73?l.match(/.{1,73}/g).join("\r\n"):+l).join("\r\n")+"\r\n";
  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([out],{type:"text/calendar"}));a.download="studex-reminders.ics";
  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
  toast(`Exported ${tasks.length} task${tasks.length===1?"":"s"} and ${D.entries.length} note${D.entries.length===1?"":"s"} to a calendar file.`,"ok");
