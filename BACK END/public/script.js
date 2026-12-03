@@ -337,7 +337,7 @@ function saveDialog(){
   sel=en.date;
  }else return;
  const d=pd(sel);cur={y:d.getFullYear(),m:d.getMonth()};
- save();dlg.close();dueCheck();draw();syncSave();
+ save();dlg.close();dueCheck();draw();push();
 }
 df.addEventListener("submit",e=>{e.preventDefault();saveDialog()});
 
@@ -407,7 +407,7 @@ document.addEventListener("click",async ev=>{
   case"gout":gOut();break;
   case"alerts":await toggleAlerts();break;
   case"lead":st().lead=+el.dataset.v;save();drawSettings();remindCheck();break;
-  case"smslead":st().smsLead=+el.dataset.v;save();drawSettings();break;
+  case"smslead":st().smsLead=+el.dataset.v;save();push();drawSettings();break;
   case"ics":exportICS();break;
   case"back":view="day";pf=null;draw();break;
   case"proj":pf=el.dataset.p;draw();break;
