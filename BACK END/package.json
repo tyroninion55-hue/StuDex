@@ -4,6 +4,14 @@
   "private": true,
   "description": "Studex website with accounts, synced data and optional SMS reminders. No npm dependencies.",
   "main": "server.js",
-  "scripts": { "start": "node server.js", "reset-password": "node server.js reset-password" },
-  "engines": { "node": ">=22.13" }
+  "scripts": {
+    "start": "node server.js",
+    "reset-password": "node server.js reset-password"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.120.0"
+  }
 }

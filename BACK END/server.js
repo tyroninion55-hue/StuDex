@@ -36,43 +36,78 @@ const SMS_ON = !!(TWILIO.sid && TWILIO.token && (TWILIO.from || TWILIO.svc));
 const SMS_DAILY_CAP = +E.SMS_DAILY_CAP || 10;
 
 /* ---------- database ---------- */
-const db = new DatabaseSync(DB_FILE);
-db.exec(`
-PRAGMA journal_mode = WAL;
-PRAGMA foreign_keys = ON;
-CREATE TABLE IF NOT EXISTS users(
-  id INTEGER PRIMARY KEY, email TEXT UNIQUE NOT NULL, name TEXT NOT NULL,
-  pw_salt TEXT NOT NULL, pw_hash TEXT NOT NULL, created_at INTEGER NOT NULL);
-CREATE TABLE IF NOT EXISTS sessions(
-  token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  expires_at INTEGER NOT NULL);
-CREATE TABLE IF NOT EXISTS data(
-  user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
-  json TEXT NOT NULL, version INTEGER NOT NULL, updated_at INTEGER NOT NULL);
-CREATE TABLE IF NOT EXISTS sms_sent(
-  user_id INTEGER NOT NULL, task_id TEXT NOT NULL, slot TEXT NOT NULL, sent_at INTEGER NOT NULL,
-  PRIMARY KEY(user_id, task_id, slot));
-`);
-const q = {
-  userByEmail: db.prepare("SELECT * FROM users WHERE email = ?"),
-  userById: db.prepare("SELECT id, email, name FROM users WHERE id = ?"),
-  addUser: db.prepare("INSERT INTO users(email,name,pw_salt,pw_hash,created_at) VALUES(?,?,?,?,?)"),
-  setPw: db.prepare("UPDATE users SET pw_salt = ?, pw_hash = ? WHERE id = ?"),
-  delUser: db.prepare("DELETE FROM users WHERE id = ?"),
-  addSess: db.prepare("INSERT INTO sessions(token_hash,user_id,expires_at) VALUES(?,?,?)"),
-  sess: db.prepare("SELECT user_id FROM sessions WHERE token_hash = ? AND expires_at > ?"),
-  delSess: db.prepare("DELETE FROM sessions WHERE token_hash = ?"),
-  delUserSess: db.prepare("DELETE FROM sessions WHERE user_id = ? AND token_hash != ?"),
-  delAllSess: db.prepare("DELETE FROM sessions WHERE user_id = ?"),
-  purgeSess: db.prepare("DELETE FROM sessions WHERE expires_at <= ?"),
-  getData: db.prepare("SELECT json, version FROM data WHERE user_id = ?"),
-  addData: db.prepare("INSERT INTO data(user_id,json,version,updated_at) VALUES(?,?,?,?)"),
-  setData: db.prepare("UPDATE data SET json = ?, version = ?, updated_at = ? WHERE user_id = ?"),
-  allData: db.prepare("SELECT user_id, json FROM data"),
-  smsSent: db.prepare("SELECT 1 FROM sms_sent WHERE user_id = ? AND task_id = ? AND slot = ?"),
-  smsAdd: db.prepare("INSERT OR IGNORE INTO sms_sent(user_id,task_id,slot,sent_at) VALUES(?,?,?,?)"),
-  smsCount: db.prepare("SELECT COUNT(*) AS n FROM sms_sent WHERE user_id = ? AND sent_at > ?"),
-  smsPurge: db.prepare("DELETE FROM sms_sent WHERE sent_at < ?"),
+const SUPABASE_URL = E.SUPABASE_URL || "";
+const SUPABASE_KEY = E.SUPABASE_SERVICE_ROLE_KEY || "";
+const SUPABASE_ON = !!(SUPABASE_URL && SUPABASE_KEY);
+let db = null;
+
+async function sb(table, method = "GET", query = "", body) {
+  if (!SUPABASE_ON) throw new Error("Supabase is not configured.");
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/${table}${query}`, {
+    method,
+    headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json", Accept: "application/json", Prefer: method === "POST" ? "return=representation" : "return=minimal" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  if (!r.ok) throw new Error(`Supabase ${r.status}: ${await r.text()}`);
+  if (r.status === 204 || method === "DELETE") return null;
+  const text = await r.text();
+  return text ? JSON.parse(text) : null;
+}
+
+const local = SUPABASE_ON ? null : (() => {
+  fs.mkdirSync(path.dirname(DB_FILE), { recursive: true });
+  db = new DatabaseSync(DB_FILE);
+  db.exec(`PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;
+CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, email TEXT UNIQUE NOT NULL, name TEXT NOT NULL, pw_salt TEXT NOT NULL, pw_hash TEXT NOT NULL, created_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS sessions(token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS data(user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, json TEXT NOT NULL, version INTEGER NOT NULL, updated_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS sms_sent(user_id INTEGER NOT NULL, task_id TEXT NOT NULL, slot TEXT NOT NULL, sent_at INTEGER NOT NULL, PRIMARY KEY(user_id,task_id,slot));`);
+  return db;
+})();
+
+const q = SUPABASE_ON ? {
+  userByEmail: { get: async (email) => (await sb("users", "GET", `?select=*&email=eq.${encodeURIComponent(email)}&limit=1`))?.[0] || null },
+  userById: { get: async (id) => (await sb("users", "GET", `?select=id,email,name&id=eq.${id}&limit=1`))?.[0] || null },
+  addUser: { run: async (email, name, salt, hash, created) => ({ lastInsertRowid: (await sb("users", "POST", "", { email, name, pw_salt: salt, pw_hash: hash, created_at: created }))[0].id }) },
+  setPw: { run: (salt, hash, id) => sb("users", "PATCH", `?id=eq.${id}`, { pw_salt: salt, pw_hash: hash }) },
+  delUser: { run: (id) => sb("users", "DELETE", `?id=eq.${id}`) },
+  addSess: { run: (hash, userId, expires) => sb("sessions", "POST", "", { token_hash: hash, user_id: userId, expires_at: expires }) },
+  sess: { get: async (hash, now) => (await sb("sessions", "GET", `?select=user_id&token_hash=eq.${encodeURIComponent(hash)}&expires_at=gt.${now}&limit=1`))?.[0] || null },
+  delSess: { run: (hash) => sb("sessions", "DELETE", `?token_hash=eq.${encodeURIComponent(hash)}`) },
+  delUserSess: { run: (id, hash) => sb("sessions", "DELETE", `?user_id=eq.${id}&token_hash=neq.${encodeURIComponent(hash)}`) },
+  delAllSess: { run: (id) => sb("sessions", "DELETE", `?user_id=eq.${id}`) },
+  purgeSess: { run: (now) => sb("sessions", "DELETE", `?expires_at=lte.${now}`) },
+  getData: { get: async (id) => (await sb("data", "GET", `?select=json,version&user_id=eq.${id}&limit=1`))?.[0] || null },
+  addData: { run: (id, json, version, updated) => sb("data", "POST", "", { user_id: id, json, version, updated_at: updated }) },
+  setData: { run: (json, version, updated, id) => sb("data", "PATCH", `?user_id=eq.${id}`, { json, version, updated_at: updated }) },
+  allData: { all: () => sb("data", "GET", "?select=user_id,json") },
+  smsSent: { get: async (id, taskId, slot) => (await sb("sms_sent", "GET", `?select=task_id&user_id=eq.${id}&task_id=eq.${encodeURIComponent(taskId)}&slot=eq.${encodeURIComponent(slot)}&limit=1`))?.[0] || null },
+  smsAdd: { run: async (id, taskId, slot, sent) => {
+    const existing = await sb("sms_sent", "GET", `?select=task_id&user_id=eq.${id}&task_id=eq.${encodeURIComponent(taskId)}&slot=eq.${encodeURIComponent(slot)}&limit=1`);
+    if (!existing?.length) await sb("sms_sent", "POST", "", { user_id: id, task_id: taskId, slot, sent_at: sent });
+  } },
+  smsCount: { get: async (id, after) => ({ n: (await sb("sms_sent", "GET", `?select=task_id&user_id=eq.${id}&sent_at=gt.${after}`)).length }) },
+  smsPurge: { run: (before) => sb("sms_sent", "DELETE", `?sent_at=lt.${before}`) },
+} : {
+  userByEmail: { get: (email) => db.prepare("SELECT * FROM users WHERE email=?").get(email) },
+  userById: { get: (id) => db.prepare("SELECT id,email,name FROM users WHERE id=?").get(id) },
+  addUser: { run: (...a) => db.prepare("INSERT INTO users(email,name,pw_salt,pw_hash,created_at) VALUES(?,?,?,?,?)").run(...a) },
+  setPw: { run: (...a) => db.prepare("UPDATE users SET pw_salt=?,pw_hash=? WHERE id=?").run(...a) },
+  delUser: { run: (id) => db.prepare("DELETE FROM users WHERE id=?").run(id) },
+  addSess: { run: (...a) => db.prepare("INSERT INTO sessions(token_hash,user_id,expires_at) VALUES(?,?,?)").run(...a) },
+  sess: { get: (...a) => db.prepare("SELECT user_id FROM sessions WHERE token_hash=? AND expires_at>?").get(...a) },
+  delSess: { run: (h) => db.prepare("DELETE FROM sessions WHERE token_hash=?").run(h) },
+  delUserSess: { run: (...a) => db.prepare("DELETE FROM sessions WHERE user_id=? AND token_hash!=?").run(...a) },
+  delAllSess: { run: (id) => db.prepare("DELETE FROM sessions WHERE user_id=?").run(id) },
+  purgeSess: { run: (now) => db.prepare("DELETE FROM sessions WHERE expires_at<=?").run(now) },
+  getData: { get: (id) => db.prepare("SELECT json,version FROM data WHERE user_id=?").get(id) },
+  addData: { run: (...a) => db.prepare("INSERT INTO data(user_id,json,version,updated_at) VALUES(?,?,?,?)").run(...a) },
+  setData: { run: (...a) => db.prepare("UPDATE data SET json=?,version=?,updated_at=? WHERE user_id=?").run(...a) },
+  allData: { all: () => db.prepare("SELECT user_id,json FROM data").all() },
+  smsSent: { get: (...a) => db.prepare("SELECT 1 FROM sms_sent WHERE user_id=? AND task_id=? AND slot=?").get(...a) },
+  smsAdd: { run: (...a) => db.prepare("INSERT OR IGNORE INTO sms_sent(user_id,task_id,slot,sent_at) VALUES(?,?,?,?)").run(...a) },
+  smsCount: { get: (...a) => db.prepare("SELECT COUNT(*) AS n FROM sms_sent WHERE user_id=? AND sent_at>?").get(...a) },
+  smsPurge: { run: (before) => db.prepare("DELETE FROM sms_sent WHERE sent_at<?").run(before) },
 };
 
 /* ---------- passwords & sessions ---------- */
@@ -89,9 +124,9 @@ async function checkPw(pw, saltHex, hashHex) {
 }
 const DUMMY = { salt: crypto.randomBytes(16).toString("hex"), hash: crypto.randomBytes(64).toString("hex") };
 const sha = (s) => crypto.createHash("sha256").update(s).digest("hex");
-function newSession(userId) {
+async function newSession(userId) {
   const token = crypto.randomBytes(32).toString("base64url");
-  q.addSess.run(sha(token), userId, Date.now() + SESSION_DAYS * 864e5);
+  await q.addSess.run(sha(token), userId, Date.now() + SESSION_DAYS * 864e5);
   return token;
 }
 const parseCookies = (h) => Object.fromEntries((h || "").split(";").map((c) => c.trim().split("=")).filter((p) => p[0]).map(([k, ...v]) => [k, v.join("=")]));
@@ -99,11 +134,13 @@ function cookie(req, token, maxAge) {
   const secure = PROD || req.headers["x-forwarded-proto"] === "https";
   return `sid=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${maxAge}${secure ? "; Secure" : ""}`;
 }
-function authed(req) {
+async function authed(req) {
   const t = parseCookies(req.headers.cookie).sid;
   if (!t) return null;
-  const s = q.sess.get(sha(t), Date.now());
-  return s ? { user: q.userById.get(s.user_id), tokenHash: sha(t) } : null;
+  const s = await q.sess.get(sha(t), Date.now());
+  if (!s) return null;
+  const user = await q.userById.get(s.user_id);
+  return user ? { user, tokenHash: sha(t) } : null;
 }
 
 /* ---------- rate limiting (in memory) ---------- */
@@ -188,8 +225,8 @@ async function api(req, res, route) {
   }
 
   if (route === "/health" && method === "GET") {
-    const persistent = DB_FILE.startsWith("/var/data/") || DB_FILE.startsWith("/data/");
-    return send(res, 200, { ok: true, sms: SMS_ON, database: DB_FILE, persistent });
+    const persistent = SUPABASE_ON || DB_FILE.startsWith("/var/data/") || DB_FILE.startsWith("/data/");
+    return send(res, 200, { ok: true, sms: SMS_ON, database: SUPABASE_ON ? "supabase" : DB_FILE, persistent, supabase: SUPABASE_ON });
   }
 
   if (route === "/signup" && method === "POST") {
@@ -198,11 +235,12 @@ async function api(req, res, route) {
     const email = String(b.email || "").trim().toLowerCase(), pw = String(b.password || "");
     if (!EMAIL_RE.test(email) || email.length > 254) return send(res, 400, { error: "Enter a valid email address." });
     if (pw.length < 8 || pw.length > 200) return send(res, 400, { error: "Use at least 8 characters for your password." });
-    if (q.userByEmail.get(email)) return send(res, 409, { error: "An account with this email already exists." });
+    if (await q.userByEmail.get(email)) return send(res, 409, { error: "An account with this email already exists." });
     const { salt, hash } = await hashPw(pw);
     const name = cleanName(b.name, email);
-    const id = Number(q.addUser.run(email, name, salt, hash, Date.now()).lastInsertRowid);
-    const token = newSession(id);
+    const result = await q.addUser.run(email, name, salt, hash, Date.now());
+    const id = Number(result.lastInsertRowid);
+    const token = await newSession(id);
     return send(res, 201, { user: { email, name }, data: null, version: 0 }, { "Set-Cookie": cookie(req, token, SESSION_DAYS * 86400) });
   }
 
@@ -211,60 +249,60 @@ async function api(req, res, route) {
     const email = String(b.email || "").trim().toLowerCase(), pw = String(b.password || "");
     const key = "login:" + ip(req) + ":" + email;
     if (limited(key + ":lock", 8, 15 * 6e4)) return send(res, 429, { error: "Too many attempts. Wait 15 minutes and try again." });
-    const u = q.userByEmail.get(email);
+    const u = await q.userByEmail.get(email);
     const ok = await checkPw(pw.slice(0, 200), u ? u.pw_salt : DUMMY.salt, u ? u.pw_hash : DUMMY.hash);
     if (!u || !ok) return send(res, 401, { error: "Email or password is incorrect." });
     clearHits(key + ":lock");
-    q.purgeSess.run(Date.now());
-    const token = newSession(u.id), d = q.getData.get(u.id);
+    await q.purgeSess.run(Date.now());
+    const token = await newSession(u.id), d = await q.getData.get(u.id);
     return send(res, 200, { user: { email: u.email, name: u.name }, data: d ? JSON.parse(d.json) : null, version: d ? d.version : 0 }, { "Set-Cookie": cookie(req, token, SESSION_DAYS * 86400) });
   }
 
-  const a = authed(req);
+  const a = await authed(req);
   if (!a) return send(res, 401, { error: "Not signed in." }, { "Set-Cookie": cookie(req, "", 0) });
   const { user } = a;
 
   if (route === "/logout" && method === "POST") {
-    q.delSess.run(a.tokenHash);
+    await q.delSess.run(a.tokenHash);
     return send(res, 200, { ok: true }, { "Set-Cookie": cookie(req, "", 0) });
   }
   if (route === "/me" && method === "GET") {
-    const d = q.getData.get(user.id);
+    const d = await q.getData.get(user.id);
     return send(res, 200, { user: { email: user.email, name: user.name }, data: d ? JSON.parse(d.json) : null, version: d ? d.version : 0 });
   }
   if (route === "/data" && method === "GET") {
-    const d = q.getData.get(user.id);
+    const d = await q.getData.get(user.id);
     return send(res, 200, { data: d ? JSON.parse(d.json) : null, version: d ? d.version : 0 });
   }
   if (route === "/data" && method === "PUT") {
     const b = await readJson(req);
     if (!validData(b.data)) return send(res, 400, { error: "Invalid data." });
-    const cur = q.getData.get(user.id), curV = cur ? cur.version : 0;
+    const cur = await q.getData.get(user.id), curV = cur ? cur.version : 0;
     if (Number.isInteger(b.version) && b.version !== curV && cur) return send(res, 409, { error: "Out of date.", data: JSON.parse(cur.json), version: curV });
     const json = JSON.stringify(b.data);
     if (json.length > MAX_BODY) return send(res, 413, { error: "Too much data." });
-    if (cur) q.setData.run(json, curV + 1, Date.now(), user.id); else q.addData.run(user.id, json, 1, Date.now());
+    if (cur) await q.setData.run(json, curV + 1, Date.now(), user.id); else await q.addData.run(user.id, json, 1, Date.now());
     return send(res, 200, { version: curV + 1 });
   }
   if (route === "/password" && method === "POST") {
     if (limited("pw:" + user.id, 5, 15 * 6e4)) return send(res, 429, { error: "Too many attempts. Try again later." });
-    const b = await readJson(req), u = q.userByEmail.get(user.email), next = String(b.next || "");
+    const b = await readJson(req), u = await q.userByEmail.get(user.email), next = String(b.next || "");
     if (!(await checkPw(String(b.current || ""), u.pw_salt, u.pw_hash))) return send(res, 401, { error: "Current password is incorrect." });
     if (next.length < 8 || next.length > 200) return send(res, 400, { error: "Use at least 8 characters for your new password." });
     const { salt, hash } = await hashPw(next);
-    q.setPw.run(salt, hash, user.id); q.delUserSess.run(user.id, a.tokenHash);
+    await q.setPw.run(salt, hash, user.id); await q.delUserSess.run(user.id, a.tokenHash);
     return send(res, 200, { ok: true });
   }
   if (route === "/account" && method === "DELETE") {
-    const b = await readJson(req), u = q.userByEmail.get(user.email);
+    const b = await readJson(req), u = await q.userByEmail.get(user.email);
     if (!(await checkPw(String(b.password || ""), u.pw_salt, u.pw_hash))) return send(res, 401, { error: "Password is incorrect." });
-    q.delUser.run(user.id);
+    await q.delUser.run(user.id);
     return send(res, 200, { ok: true }, { "Set-Cookie": cookie(req, "", 0) });
   }
   if (route === "/sms/test" && method === "POST") {
     if (!SMS_ON) return send(res, 501, { error: "SMS isn’t set up on this server yet." });
     if (limited("smstest:" + user.id, 3, 36e5)) return send(res, 429, { error: "Test limit reached. Try again in an hour." });
-    const d = q.getData.get(user.id), set = d ? JSON.parse(d.json).set || {} : {};
+    const d = await q.getData.get(user.id), set = d ? JSON.parse(d.json).set || {} : {};
     const to = normPhone(set.phone);
     if (!to) return send(res, 400, { error: "Save a phone number in international format (like +639171234567) first." });
     try { await sendSms(to, "Studex: SMS reminders are working."); return send(res, 200, { ok: true }); }
@@ -302,7 +340,7 @@ async function smsTick() {
   try {
     const now = Date.now();
     q.smsPurge.run(now - 30 * 864e5);
-    for (const row of q.allData.all()) {
+    for (const row of await q.allData.all()) {
       let data; try { data = JSON.parse(row.json); } catch (_) { continue; }
       const S = data.set || {}, to = normPhone(S.phone);
       if (!S.sms || !to) continue;
@@ -312,11 +350,11 @@ async function smsTick() {
         const start = zonedMs(t.date, t.time, tz);
         if (now < start - lead * 6e4 || now > start + 10 * 6e4) continue;
         const slot = `${t.date}T${t.time}/${lead}`;
-        if (q.smsSent.get(row.user_id, String(t.id), slot)) continue;
-        if (q.smsCount.get(row.user_id, now - 864e5).n >= SMS_DAILY_CAP) break;
+        if (await q.smsSent.get(row.user_id, String(t.id), slot)) continue;
+        if ((await q.smsCount.get(row.user_id, now - 864e5)).n >= SMS_DAILY_CAP) break;
         try {
           await sendSms(to, `Studex reminder: ${t.title} ${now < start ? "starts at" : "was scheduled for"} ${fmtTime(t.time)}${t.project ? " (" + t.project + ")" : ""}.`);
-          q.smsAdd.run(row.user_id, String(t.id), slot, now);
+          await q.smsAdd.run(row.user_id, String(t.id), slot, now);
         } catch (e) { console.error("SMS failed:", e.message); }
       }
     }
