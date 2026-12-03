@@ -410,18 +410,26 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-/* ---------- admin command: node server.js reset-password you@example.com NewPassword123 ---------- */
+/* ---------- admin command and startup ---------- */
 if (process.argv[2] === "reset-password") {
-  const [email, pw] = [String(process.argv[3] || "").toLowerCase(), String(process.argv[4] || "")];
-  const u = q.userByEmail.get(email);
-  if (!u) { console.error("No account with that email."); process.exit(1); }
-  if (pw.length < 8 || pw.length > 200) { console.error("Password must be 8 to 200 characters."); process.exit(1); }
-  const { salt, hash } = await hashPw(pw);
-  await q.setPw.run(salt, hash, u.id);
-  console.log("Password reset.");
-  process.exit(0);
+  (async () => {
+    const [email, pw] = [String(process.argv[3] || "").toLowerCase(), String(process.argv[4] || "")];
+    const u = await q.userByEmail.get(email);
+    if (!u) { console.error("No account with that email."); process.exit(1); }
+    if (pw.length < 8 || pw.length > 200) { console.error("Password must be 8 to 200 characters."); process.exit(1); }
+    const { salt, hash } = await hashPw(pw);
+    await q.setPw.run(salt, hash, u.id);
+    await q.delAllSess.run(u.id);
+    console.log("Password reset. All sessions were signed out.");
+    process.exit(0);
+  })().catch((e) => { console.error(e); process.exit(1); });
+} else if (require.main === module) {
+  server.listen(PORT, () => {
+    console.log("Studex running at http://localhost:" + PORT + " (SMS reminders: " + (SMS_ON ? "on" : "off") + ")");
+    if (SMS_ON) {
+      smsTick().catch((e) => console.error(e));
+      setInterval(() => smsTick().catch((e) => console.error(e)), 60000).unref();
+    }
+  });
 }
-
-/* ---------- start server ---------- */
-server.listen(PORT, () => console.log("Listening on http://localhost:" + PORT));
-smsTick();
+module.exports = { server, zonedMs, normPhone };
