@@ -271,9 +271,9 @@ function drawSettings(){
   <button class="btn2 ${smsOn?"on":"pri2"}" data-a="smstoggle" aria-pressed="${smsOn}">${smsOn?"On ✓":"Enable"}</button>
   <div class="lead"><span>Remind me</span><div class="chips">${leadChips}</div></div>
   <label class="smsphone" for="smsphone">Phone number<div class="phone-row"><span class="phone-icon">☎</span><input id="smsphone" type="tel" inputmode="tel" autocomplete="tel" value="${esc(st().phone||"")}" placeholder="+63 9XX XXX XXXX"><button type="button" class="test-sms" data-a="smstest"><span>⌁</span> Send test</button></div></label>
-  <div class="sms-foot"><span><i></i><b id="smsstate">${smsOn?"Connected":"Not connected"}</b></span><small id="smssent">0 sent this week</small></div>
+  <div class="sms-foot"><span><i></i><b id="smsstate">${smsOn?"Connected":"Not connected"}</b></span></div>
  </div>`;
- api("/sms/status").then(r=>{if(r.ok){const s=$("#smsstate"),n=$("#smssent");if(s)s.textContent=r.connected?"Connected":"Not connected";if(n)n.textContent=(r.sentWeek||0)+" sent this week"}}).catch(()=>{});
+ api("/sms/status").then(r=>{if(r.ok){const s=$("#smsstate");if(s)s.textContent=r.connected?"Connected":"Not connected"}}).catch(()=>{});
 }
 
 

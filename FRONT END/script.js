@@ -20,7 +20,7 @@ async function syncSave(){
  catch(e){if(e.status===409){try{const r=await api.call("/data");D=r.data||D;serverVersion=r.version||0;draw();await syncSave()}catch(_){} }}
  finally{saveBusy=false;if(saveQueued){saveQueued=false;syncSave()}}
 }
-const $=s=>document.querySelector(s),root=$("#root"),dlg=$("#dlg"),df=$("#df"),menu=$("#menu");
+const $=s=>document.querySelector(s),root=$("#root"),dlg=$("#df"),menu=$("#menu");
 const pad=n=>String(n).padStart(2,"0"),iso=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
 const pd=s=>{const[a,b,c]=s.split("-").map(Number);return new Date(a,b-1,c)};
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -266,9 +266,8 @@ function drawSettings(){
   <button class="btn2 ${smsOn?"on":"pri2"}" data-a="smstoggle" aria-pressed="${smsOn}">${smsOn?"On ✓":"Enable"}</button>
   <div class="lead"><span>Remind me</span><div class="chips">${leadChips}</div></div>
   <label class="smsphone" for="smsphone">Phone number<div class="phone-row"><span class="phone-icon">☎</span><input id="smsphone" type="tel" inputmode="tel" autocomplete="tel" value="${esc(st().phone||"")}" placeholder="+63 9XX XXX XXXX"><button type="button" class="test-sms" data-a="smstest"><span>⌁</span> Send test</button></div></label>
-  <div class="sms-foot"><span><i></i><b id="smsstate">${smsOn?"Connected":"Not connected"}</b></span><small id="smssent">0 sent this week</small></div>
+  <div class="sms-foot"><span><i></i><b id="smsstate">${smsOn?"Connected":"Not connected"}</b></span></div>
  </div>`;
- api.call("/sms/status").then(r=>{const s=$("#smsstate"),n=$("#smssent");if(s)s.textContent=r.connected?"Connected":"Not connected";if(n)n.textContent=(r.sentWeek||0)+" sent this week"}).catch(()=>{});
 }
 
 
