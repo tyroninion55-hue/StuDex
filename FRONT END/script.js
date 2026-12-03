@@ -17,10 +17,10 @@ async function syncSave(){
  if(saveBusy){saveQueued=true;return}
  saveBusy=true;
  try{const r=await api.call("/data","PUT",{data:D,version:serverVersion});serverVersion=r.version||serverVersion}
- catch(e){if(e.status===409){try{const r=await api.call("/data");D=r.data||D;serverVersion=r.version||0;draw();await syncSave()}catch(_){} }}
+ catch(e){if(e.status===409){try{const r=await api.call("/data");const server=r.data||{tasks:[],entries:[],notifs:[]};const local=D||{tasks:[],entries:[],notifs:[]};const merge=(a,b)=>[...a,...b.filter(x=>!a.some(y=>y.id===x.id))];D={...server,tasks:merge(local.tasks||[],server.tasks||[]),entries:merge(local.entries||[],server.entries||[]),notifs:merge(local.notifs||[],server.notifs||[]),set:Object.assign({},server.set||{},local.set||{})};serverVersion=r.version||0;ls.set(DK(U),D);draw();await syncSave()}catch(_){} }}
  finally{saveBusy=false;if(saveQueued){saveQueued=false;syncSave()}}
 }
-const $=s=>document.querySelector(s),root=$("#root"),dlg=$("#df"),menu=$("#menu");
+const $=s=>document.querySelector(s),root=$("#root"),dlg=$("#dlg"),df=$("#df"),menu=$("#menu");
 const pad=n=>String(n).padStart(2,"0"),iso=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
 const pd=s=>{const[a,b,c]=s.split("-").map(Number);return new Date(a,b-1,c)};
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
