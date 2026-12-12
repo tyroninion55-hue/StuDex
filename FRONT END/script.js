@@ -20,7 +20,7 @@ async function syncSave(){
  catch(e){if(e.status===409){try{const r=await api.call("/data");const server=r.data||{tasks:[],entries:[],notifs:[]};const local=D||{tasks:[],entries:[],notifs:[]};const merge=(a,b)=>[...a,...b.filter(x=>!a.some(y=>y.id===x.id))];D={...server,tasks:merge(local.tasks||[],server.tasks||[]),entries:merge(local.entries||[],server.entries||[]),notifs:merge(local.notifs||[],server.notifs||[])};serverVersion=r.version||0;ls.set(DK(U),D);draw();await syncSave()}catch(_){} }}
  finally{saveBusy=false;if(saveQueued){saveQueued=false;syncSave()}}
 }
-const $=s=>document.querySelector(s),root=$("#root"),dlg=$("#df"),menu=$("#menu");
+const $=s=>document.querySelector(s),root=$("#root"),dlg=$("#dlg"),df=$("#df"),menu=$("#menu");
 const pad=n=>String(n).padStart(2,"0"),iso=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
 const pd=s=>{const[a,b,c]=s.split("-").map(Number);return new Date(a,b-1,c)};
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -374,6 +374,17 @@ function openTaskEdit(id){
  <div class="two"><label>Date<input type="date" name="date" required value="${t.date}"></label><label>Time<input type="time" name="time" required value="${t.time}"></label></div>
  <label>Notes<textarea name="notes" rows="3">${esc(t.notes)}</textarea></label>
  <div class="acts"><button type="button" class="x" data-a="deltask" data-id="${id}">Delete</button><button type="button" class="g" data-a="close">Cancel</button><button type="button" class="p" id="save-dialog-item">Save</button></div>`;
+ dlg.showModal();
+ $("#save-dialog-item")?.addEventListener("click",saveDialog);
+}
+function openEntry(id){
+ const e=id?D.entries.find(x=>x.id===id):null;if(id&&!e)return;
+ df.dataset.k="entry";df.dataset.id=id||"";
+ df.innerHTML=`<h3>${id?"Edit entry":"New entry"}</h3>
+ <label>Title<input name="title" required value="${e?esc(e.title):""}" placeholder="Note or assignment"></label>
+ <label>Date<input type="date" name="date" required value="${e?e.date:sel}"></label>
+ <label>Details<textarea name="text" rows="3">${e?esc(e.text):""}</textarea></label>
+ <div class="acts">${id?`<button type="button" class="x" data-a="delent" data-id="${id}">Delete</button>`:""}<button type="button" class="g" data-a="close">Cancel</button><button type="button" class="p" id="save-dialog-item">Save</button></div>`;
  dlg.showModal();
  $("#save-dialog-item")?.addEventListener("click",saveDialog);
 }
