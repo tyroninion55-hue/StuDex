@@ -20,7 +20,7 @@ async function syncSave(){
  catch(e){if(e.status===409){try{const r=await api.call("/data");const server=r.data||{tasks:[],entries:[],notifs:[]};const local=D||{tasks:[],entries:[],notifs:[]};const merge=(a,b)=>[...a,...b.filter(x=>!a.some(y=>y.id===x.id))];D={...server,tasks:merge(local.tasks||[],server.tasks||[]),entries:merge(local.entries||[],server.entries||[]),notifs:merge(local.notifs||[],server.notifs||[])};serverVersion=r.version||0;ls.set(DK(U),D);draw();await syncSave()}catch(_){} }}
  finally{saveBusy=false;if(saveQueued){saveQueued=false;syncSave()}}
 }
-const $=s=>document.querySelector(s),root=$("#root"),dlg=$("#dlg"),df=$("#df"),menu=$("#menu");
+const $=s=>document.querySelector(s),root=$("#root"),dlg=$("#df"),menu=$("#menu");
 const pad=n=>String(n).padStart(2,"0"),iso=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
 const pd=s=>{const[a,b,c]=s.split("-").map(Number);return new Date(a,b-1,c)};
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -34,7 +34,7 @@ try{document.documentElement.dataset.theme=localStorage.getItem(TK)||"dark"}catc
 
 
 /* app state: U = user email, D = user data, sel = selected day, cur = calendar month, nt = notification tab */
-let U=null,D=null,sel=td(),cur={y:0,m:0},filter="all",view="day",pf=null,nt="Months",mode="in";
+let U=null,D=null,sel=td(),cur={y:0,m:0},filter="all",view="day",pf=null,nt="Months",mode="in",authView="faq";
 
 
 /* ========== 2. LOGIN / SIGN UP ========== */
@@ -45,17 +45,26 @@ async function hash(pw,salt){
  return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("");
 }
 function showAuth(){
- const up=mode==="up";
+ if(authView=== "faq"){
+  root.innerHTML=`<div class="auth"><aside class="hero"><div class="wm">STUDEX</div><div><h1>Quick answers.<br>Then get to work.</h1><p>Everything new students ask before signing up.</p></div><small>© ${new Date().getFullYear()} Studex</small></aside>
+  <section class="faqv"><div class="faq-wrap"><h2>Before you sign in</h2><p class="faq-sub">Search or tap a question to see the answer.</p>
+  <div class="faq-search"><input id="faq-search" type="search" placeholder="Search questions" aria-label="Search questions"></div>
+  <div class="faq-chips"><button class="faq-chip on" data-faq="all">All</button><button class="faq-chip" data-faq="start">Getting started</button><button class="faq-chip" data-faq="features">Features</button><button class="faq-chip" data-faq="account">Account and privacy</button></div>
+  <div id="faq-list"></div><p id="faq-empty" class="faq-empty">No matches. Try a different word.</p>
+  <div class="faq-cta"><div><strong>Ready to start?</strong><span>Sign in to open your planner.</span></div><button class="faq-go" data-a="signin">Continue to sign in</button></div></div></section></div>`;
+  setupFaq();return;
+ }
+ const up=mode=== "up";
  root.innerHTML=`<div class="auth"><aside class="hero"><div class="wm">STUDEX</div>
- <div><h1>Plan • Study • Achieve</h1><p>Your Goals. Your Schedule. Your Success.</p></div><small>© 2026 Studex</small></aside>
+ <div><h1>Plan • Study • Achieve</h1><p>Your Goals. Your Schedule. Your Success.</p></div><small>© ${new Date().getFullYear()} Studex</small></aside>
  <section class="fp"><form id="af" novalidate><div><h2>${up?"Create your account":"Welcome back"}</h2><p>${up?"Start planning in under a minute.":"Sign in to continue."}</p></div>
  ${up?`<div><label for="nm">Name</label><input id="nm" name="name" autocomplete="name" placeholder="Your name"></div>`:""}
  <div><label for="em">Email</label><input id="em" name="email" type="email" required autocomplete="email" placeholder="you@example.com"></div>
  <div><div class="lr"><label for="pw">Password</label>${up?"":`<button type="button" class="lk" data-a="forgot">Forgot?</button>`}</div>
  <div class="pw"><input id="pw" name="pw" type="password" required autocomplete="${up?"new-password":"current-password"}" placeholder="${up?"At least 8 characters":"Your password"}"><button type="button" data-a="show">Show</button></div></div>
- <div class="err" id="err" role="alert"></div>
- <button class="pri">${up?"Create account":"Sign in"}</button>
- <p class="sw">${up?"Already have an account?":"New here?"} <button type="button" class="lk" data-a="swap">${up?"Sign in":"Create an account"}</button></p></form></section></div>`;
+ <div class="err" id="err" role="alert"></div><button class="pri">${up?"Create account":"Sign in"}</button>
+ <p class="sw">${up?"Already have an account?":"New here?"} <button type="button" class="lk" data-a="swap">${up?"Sign in":"Create an account"}</button></p>
+ <p class="sw"><button type="button" class="lk" data-a="faq">← Back to frequently asked questions</button></p></form></section></div>`;
  $("#af").addEventListener("submit",submitAuth);
 }
 const err=m=>{$("#err").textContent=m};
@@ -372,13 +381,15 @@ document.addEventListener("click",async ev=>{
  const id=el.dataset.id,t=id&&D&&D.tasks.find(x=>x.id===id);
  switch(a){
   /* --- login screen buttons --- */
-  case"swap":mode=mode==="in"?"up":"in";showAuth();break;
+  case"signin":authView="login";showAuth();break;
+  case"faq":authView="faq";showAuth();break;
+  case"swap":mode=mode=== "in"?"up":"in";showAuth();break;
   case"show":{const i=$("#pw");i.type=i.type==="password"?"text":"password";el.textContent=i.type==="password"?"Show":"Hide";break}
   case"forgot":err("Password reset is handled by the server administrator. Contact the Studex administrator if you’ve forgotten your password.");break;
   /* --- header: theme, avatar menu, sign out --- */
   case"theme":{const r=document.documentElement,dark=r.dataset.theme!=="light";r.dataset.theme=dark?"light":"dark";try{localStorage.setItem(TK,r.dataset.theme)}catch(e){}break}
   case"avatar":{const u=ls.get(UK,{})[U]||{};showMenu(el,`<div>${esc(u.name||"")}<br>${esc(U)}</div><button data-a="out" class="dg">Sign out</button>`);break}
-  case"out":closeSys();$("#toasts").innerHTML="";try{await api.call("/logout","POST");}catch(e){}try{localStorage.removeItem(SK)}catch(e){}U=D=null;mode="in";showAuth();break;
+  case"out":closeSys();$("#toasts").innerHTML="";try{await api.call("/logout","POST");}catch(e){}try{localStorage.removeItem(SK)}catch(e){}U=D=null;mode="in";authView="faq";showAuth();break;
   /* --- System messages (bell) --- */
   case"bell":if(sysOpen)closeSys();else openSys(el);break;
   case"sysclear":D.sys=[];ls.set(DK(U),D);drawSys();drawBadge();break;
@@ -386,7 +397,7 @@ document.addEventListener("click",async ev=>{
   case"add":openTask(null,el.dataset.t?{time:el.dataset.t}:{});break;
   case"edit":openTaskEdit(id);break;
   case"viewtask":openTaskView(id);break;
-  case"toggle-view":if(t){if(t.status!=="done")notify(`You completed “${t.title}”. Nice work.`);t.status=t.status=== "done"?"todo":"done";save();dlg.close();draw()}break;
+  case"toggle-view":if(t){if(t.status!=="done")notify(`You completed “${t.title}”. Nice work.`);t.status=t.status==="done"?"todo":"done";save();dlg.close();draw()}break;
   case"close":dlg.close();break;
   case"menu":showMenu(el,`<button data-a="toggle" data-id="${id}">${t.status==="done"?"Mark as to do":"Mark as done"}</button>${t.status==="ongoing"?"":`<button data-a="ongo" data-id="${id}">Mark ongoing</button>`}<button data-a="edit" data-id="${id}">Edit</button><button data-a="deltask" data-id="${id}" class="dg">Delete</button>`);break;
   case"toggle":if(t.status!=="done")notify(`You completed “${t.title}”. Nice work.`);t.status=t.status==="done"?"todo":"done";save();draw();break;
@@ -502,4 +513,25 @@ const gGone=r=>r.ok||r.status===404||r.status===410;
 async function gSync(manual){if(G.busy||!D)return;if(!gOK()){if(!manual||!(await gAuth()))return}G.busy=true;let n=0,bad=0;try{for(const t of D.tasks){const g=gid(t.id);if(t.status=== "done"){if(t.gs&&gGone(await gApi("DELETE",g))){t.gs=false;t.gh="";n++}continue}const b=gEvent(t),h=JSON.stringify(b);if(t.gs&&t.gh===h)continue;let r=await gApi("PUT",g,{...b,id:g,status:"confirmed"});if(r.status===404)r=await gApi("POST","",{...b,id:g});if(r.ok){t.gs=true;t.gh=h;n++}else bad++}for(const id of(D.gdel||[]).slice())if(gGone(await gApi("DELETE",gid(id)))){D.gdel=D.gdel.filter(x=>x!==id);n++}else bad++}catch(e){bad++;if(e.message=== "auth")toast("Google session expired. Click Sync now to reconnect.","err");else toast("Google Calendar sync failed. Check your connection.","err")}if(manual||bad)toast(`Google Calendar: ${n} change${n===1?"":"s"} synced${bad?`, ${bad} failed`:""}.`,bad?"err":"ok");save();G.busy=false;drawNotifs()}
 let gT;function gSchedule(){if(G.busy||!gOK())return;clearTimeout(gT);gT=setTimeout(()=>gSync(false),1500)}
 function gOut(){try{if(G.tok&&window.google)google.accounts.oauth2.revoke(G.tok)}catch(e){}G.tok=null;ls.set(GK,"");D.tasks.forEach(t=>{t.gs=false;t.gh=""});D.gdel=[];save();toast("Disconnected from Google Calendar. Events already created stay in your calendar.");drawNotifs()}
+const FAQS=[
+ {cat:"start",q:"What is Studex?",a:"Studex is a study planner for students. Keep your schedule, assignments, and exam preparation in one place."},
+ {cat:"start",q:"Is Studex free?",a:"Studex is free to use for planning, task tracking, reminders, and schedule syncing."},
+ {cat:"start",q:"Who is it for?",a:"Middle school, high school, and college students, plus anyone studying independently."},
+ {cat:"features",q:"Can it track assignments and deadlines?",a:"Yes. Add tasks with a date and time, set a priority, and Studex shows what is coming up."},
+ {cat:"features",q:"Does it work on my phone?",a:"Yes. Studex adjusts to smaller screens and works in a modern phone browser."},
+ {cat:"features",q:"Can I receive reminders?",a:"Yes. Enable browser alerts or configure SMS reminders from the reminders and sync panel."},
+ {cat:"account",q:"Do I need an account?",a:"Yes. An account saves and syncs your tasks, notes, settings, and schedule history."},
+ {cat:"account",q:"I forgot my password. What now?",a:"Passwords cannot be retrieved, but an administrator can reset your account password."},
+ {cat:"account",q:"Is my data private?",a:"Your account information and planner data are protected. Do not share your password or account session."}
+];
+function setupFaq(){
+ let cat="all";
+ const render=()=>{const term=$("#faq-search")?.value.trim().toLowerCase(),list=$("#faq-list");if(!list)return;let shown=0;
+  list.innerHTML=FAQS.map(f=>{const ok=(cat=== "all"||f.cat===cat)&&(!term||(f.q+" "+f.a).toLowerCase().includes(term));if(!ok)return"";shown++;return`<div class="faq-item"><button class="faq-q" aria-expanded="false"><span>${esc(f.q)}</span><b>+</b></button><div class="faq-a"><p>${esc(f.a)}</p></div></div>`}).join("");
+  $("#faq-empty").classList.toggle("show",shown===0);
+ };render();
+ $("#faq-search")?.addEventListener("input",render);
+ document.querySelectorAll(".faq-chip").forEach(b=>b.addEventListener("click",()=>{cat=b.dataset.faq;document.querySelectorAll(".faq-chip").forEach(x=>x.classList.toggle("on",x===b));render()}));
+ $("#faq-list")?.addEventListener("click",e=>{const b=e.target.closest(".faq-q");if(!b)return;const open=b.getAttribute("aria-expanded")==="true";document.querySelectorAll(".faq-q").forEach(x=>x.setAttribute("aria-expanded","false"));b.setAttribute("aria-expanded",open?"false":"true")});
+}
 
