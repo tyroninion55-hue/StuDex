@@ -307,3 +307,10 @@ dialog::backdrop{background:#000a;backdrop-filter:blur(4px)}
 .sms-foot .conn{color:var(--ok)}.sms-foot .conn.off{color:var(--mut)}.sms-foot .conn.off i{background:var(--mut);box-shadow:none}
 .sms-foot .test-status{margin-left:auto}.test-status.ok{color:var(--ok)}.test-status.err{color:#F25C5C}
 @media(max-width:600px){.smsr{grid-template-columns:auto 1fr}.smsr>.btn2{grid-column:1/-1}.pfield{flex-wrap:wrap}.pfield input{width:calc(100% - 24px)}.pfield .test-sms{width:100%;margin-top:2px}.sms-foot{flex-wrap:wrap}.sms-foot .test-status{margin-left:0}}
+
+/* Unified slim scrollbar styling for schedule panels */
+.slots::-webkit-scrollbar,.nlist::-webkit-scrollbar,.spl::-webkit-scrollbar{width:6px}
+.slots::-webkit-scrollbar-track,.nlist::-webkit-scrollbar-track,.spl::-webkit-scrollbar-track{background:transparent}
+.slots::-webkit-scrollbar-thumb,.nlist::-webkit-scrollbar-thumb,.spl::-webkit-scrollbar-thumb{background:var(--line);border-radius:3px}
+.slots,.nlist,.spl{scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+
