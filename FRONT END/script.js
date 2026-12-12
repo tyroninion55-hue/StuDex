@@ -20,7 +20,7 @@ async function syncSave(){
  catch(e){if(e.status===409){try{const r=await api.call("/data");const server=r.data||{tasks:[],entries:[],notifs:[]};const local=D||{tasks:[],entries:[],notifs:[]};const merge=(a,b)=>[...a,...b.filter(x=>!a.some(y=>y.id===x.id))];D={...server,tasks:merge(local.tasks||[],server.tasks||[]),entries:merge(local.entries||[],server.entries||[]),notifs:merge(local.notifs||[],server.notifs||[])};serverVersion=r.version||0;ls.set(DK(U),D);draw();await syncSave()}catch(_){} }}
  finally{saveBusy=false;if(saveQueued){saveQueued=false;syncSave()}}
 }
-const $=s=>document.querySelector(s),root=$("#root"),dlg=$("#dlg"),df=$("#df"),menu=$("#menu");
+const $=s=>document.querySelector(s),root=$("#root"),dlg=$("#df"),menu=$("#menu");
 const pad=n=>String(n).padStart(2,"0"),iso=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
 const pd=s=>{const[a,b,c]=s.split("-").map(Number);return new Date(a,b-1,c)};
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -34,7 +34,7 @@ try{document.documentElement.dataset.theme=localStorage.getItem(TK)||"dark"}catc
 
 
 /* app state: U = user email, D = user data, sel = selected day, cur = calendar month, nt = notification tab */
-let U=null,D=null,sel=td(),cur={y:0,m:0},filter="all",view="day",pf=null,nt="Months",mode="in";
+let U=null,D=null,sel=td(),cur={y:0,m:0},filter="all",view="day",pf=null,nt="Months",mode="in",authView="faq";
 
 
 /* ========== 2. LOGIN / SIGN UP ========== */
@@ -45,18 +45,63 @@ async function hash(pw,salt){
  return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("");
 }
 function showAuth(){
- const up=mode==="up";
- root.innerHTML=`<div class="auth"><aside class="hero"><div class="wm">STUDEX</div>
- <div><h1>Plan • Study • Achieve</h1><p>Your Goals. Your Schedule. Your Success.</p></div><small>© 2026 Studex</small></aside>
- <section class="fp"><form id="af" novalidate><div><h2>${up?"Create your account":"Welcome back"}</h2><p>${up?"Start planning in under a minute.":"Sign in to continue."}</p></div>
+ if(authView=== "faq"){
+  root.innerHTML=`<div class="auth auth-faq"><aside class="hero faq-hero reference-hero"><svg class="auth-topo auth-topo-left" id="faqTopoLeft" viewBox="0 0 1000 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg><div class="faq-hero-copy"><h1>Quick answers.<br>Then get to work.</h1><p>Everything new students ask before signing up.</p><button type="button" class="faq-skip" data-a="signin">Skip to sign in</button></div><small>© ${new Date().getFullYear()} Studex</small></aside>
+  <section class="faq-panel reference-side"><svg class="auth-topo auth-topo-right" id="faqTopoRight" viewBox="0 0 1000 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg><div class="faq-wrap"><h2>Before you sign in</h2><p class="faq-sub">Tap a question to see the answer.</p>
+  <div class="faq-search"><input id="faqSearch" type="search" placeholder="Search questions" aria-label="Search questions"></div>
+  <div class="faq-chips"><button type="button" class="faq-chip on" data-fq="all">All</button><button type="button" class="faq-chip" data-fq="start">Getting started</button><button type="button" class="faq-chip" data-fq="features">Features</button><button type="button" class="faq-chip" data-fq="account">Account and privacy</button></div>
+  <div id="faqList"></div><p id="faqEmpty" class="faq-empty">No matches. Try a different word.</p>
+  <div class="faq-cta"><div><strong>Ready to start?</strong><span>Sign in to open your planner.</span></div><button type="button" class="faq-go" data-a="signin">Continue to sign in</button></div></div></section></div>`;
+  setupFaq();makeAuthTopo("faqTopoLeft",function(x,y){return Math.sin(x*5.1+1.3)*Math.cos(y*4.3)+.6*Math.sin((x+y)*7.7+2)+.45*Math.cos(x*11-y*6+.5)+1.6*Math.exp(-(Math.pow(x-.72,2)+Math.pow(y-.3,2))/.05)+1.4*Math.exp(-(Math.pow(x-.2,2)+Math.pow(y-.78,2))/.07)},18);makeAuthTopo("faqTopoRight",function(x,y){return Math.sin(x*4.2+.4)*Math.cos(y*5.6+1)+.55*Math.sin((x-y)*6.3+1.1)+.4*Math.cos(x*9+y*7)+1.7*Math.exp(-(Math.pow(x-.15,2)+Math.pow(y-.2,2))/.06)+1.5*Math.exp(-(Math.pow(x-.85,2)+Math.pow(y-.82,2))/.07)},16);return;
+ }
+ const up=mode=== "up";
+ root.innerHTML=`<div class="auth auth-reference"><aside class="hero reference-hero"><svg class="auth-topo auth-topo-left" id="authTopoLeft" viewBox="0 0 1000 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg><div class="reference-center"><h1 class="reference-word" aria-label="Studex"><span>S</span><span>t</span><span>u</span><span>d</span><span>e</span><span>x</span></h1><h2>Plan <i></i> Study <i></i> Achieve</h2><p>Your Goals. Your Schedule. Your Success.</p></div><small>© ${new Date().getFullYear()} Studex</small></aside>
+ <section class="fp reference-side"><svg class="auth-topo auth-topo-right" id="authTopoRight" viewBox="0 0 1000 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg><form id="af" novalidate><div><h2>${up?"Create your account":"Welcome back"}</h2><p>${up?"Start planning in under a minute.":"Sign in to continue."}</p></div>
  ${up?`<div><label for="nm">Name</label><input id="nm" name="name" autocomplete="name" placeholder="Your name"></div>`:""}
  <div><label for="em">Email</label><input id="em" name="email" type="email" required autocomplete="email" placeholder="you@example.com"></div>
  <div><div class="lr"><label for="pw">Password</label>${up?"":`<button type="button" class="lk" data-a="forgot">Forgot?</button>`}</div>
  <div class="pw"><input id="pw" name="pw" type="password" required autocomplete="${up?"new-password":"current-password"}" placeholder="${up?"At least 8 characters":"Your password"}"><button type="button" data-a="show">Show</button></div></div>
- <div class="err" id="err" role="alert"></div>
- <button class="pri">${up?"Create account":"Sign in"}</button>
- <p class="sw">${up?"Already have an account?":"New here?"} <button type="button" class="lk" data-a="swap">${up?"Sign in":"Create an account"}</button></p></form></section></div>`;
+ <div class="err" id="err" role="alert"></div><button class="pri">${up?"Create account":"Sign in"}</button>
+ <p class="sw">${up?"Already have an account?":"New here?"} <button type="button" class="lk" data-a="swap">${up?"Sign in":"Create an account"}</button></p><p class="faq-back"><button type="button" class="lk" data-a="faq">← Back to frequently asked questions</button></p></form></section></div>`;
  $("#af").addEventListener("submit",submitAuth);
+ makeAuthTopo("authTopoLeft",function(x,y){return Math.sin(x*5.1+1.3)*Math.cos(y*4.3)+.6*Math.sin((x+y)*7.7+2)+.45*Math.cos(x*11-y*6+.5)+1.6*Math.exp(-(Math.pow(x-.72,2)+Math.pow(y-.3,2))/.05)+1.4*Math.exp(-(Math.pow(x-.2,2)+Math.pow(y-.78,2))/.07)},18);
+ makeAuthTopo("authTopoRight",function(x,y){return Math.sin(x*4.2+.4)*Math.cos(y*5.6+1)+.55*Math.sin((x-y)*6.3+1.1)+.4*Math.cos(x*9+y*7)+1.7*Math.exp(-(Math.pow(x-.15,2)+Math.pow(y-.2,2))/.06)+1.5*Math.exp(-(Math.pow(x-.85,2)+Math.pow(y-.82,2))/.07)},16);
+}
+function makeAuthTopo(id,h,L){
+ const N=110,svg=document.getElementById(id);if(!svg)return;svg.innerHTML="";
+ const g=[],values=[];let min=9,max=-9;
+ for(let j=0;j<=N;j++){g[j]=[];for(let i=0;i<=N;i++){const v=h(i/N,j/N);g[j][i]=v;values.push(v);if(v<min)min=v;if(v>max)max=v}}
+ const S=1000/N,lerp=(l,a,b)=>(l-a)/(b-a);
+ for(let k=1;k<=L;k++){const lv=min+(max-min)*k/(L+1);let d="";
+  for(let j=0;j<N;j++)for(let i=0;i<N;i++){const a=g[j][i],b=g[j][i+1],c=g[j+1][i+1],e=g[j+1][i],x0=i*S,y0=j*S,x1=x0+S,y1=y0+S;
+   const T=[x0+S*lerp(lv,a,b),y0],R=[x1,y0+S*lerp(lv,b,c)],B=[x0+S*lerp(lv,e,c),y1],Lf=[x0,y0+S*lerp(lv,a,e)],ci=(a>lv?8:0)+(b>lv?4:0)+(c>lv?2:0)+(e>lv?1:0);let s=[];
+   switch(ci){case 1:case 14:s=[[Lf,B]];break;case 2:case 13:s=[[B,R]];break;case 3:case 12:s=[[Lf,R]];break;case 4:case 11:s=[[T,R]];break;case 5:s=[[T,R],[Lf,B]];break;case 6:case 9:s=[[T,B]];break;case 7:case 8:s=[[T,Lf]];break;case 10:s=[[T,Lf],[B,R]];break}
+   s.forEach(q=>d+=`M${q[0][0].toFixed(1)} ${q[0][1].toFixed(1)}L${q[1][0].toFixed(1)} ${q[1][1].toFixed(1)}`)
+  }
+  const p=document.createElementNS("http://www.w3.org/2000/svg","path");p.setAttribute("d",d);p.setAttribute("class",k%4===0?"major":"minor");svg.appendChild(p)
+ }
+}
+const FAQS=[
+ {cat:"start",q:"What is Studex?",a:"Studex is a study planner for students. Keep your schedule, assignments, and exam preparation in one place."},
+ {cat:"start",q:"Is Studex free?",a:"Yes. Studex is free to use for planning, task tracking, reminders, and schedule syncing."},
+ {cat:"start",q:"Who is it for?",a:"Middle school, high school, and college students, plus anyone studying independently."},
+ {cat:"features",q:"Can it track assignments and deadlines?",a:"Yes. Add tasks with a date and time, set a priority, and Studex shows what is coming up."},
+ {cat:"features",q:"Does it work on my phone?",a:"Yes. Studex adjusts to smaller screens and works in a modern phone browser."},
+ {cat:"features",q:"Can I receive reminders?",a:"Yes. Enable browser alerts or configure SMS reminders from the reminders and sync panel."},
+ {cat:"account",q:"Do I need an account?",a:"Yes. An account saves and syncs your tasks, notes, settings, and schedule history."},
+ {cat:"account",q:"I forgot my password. What now?",a:"Passwords cannot be retrieved, but an administrator can reset your account password."},
+ {cat:"account",q:"Is my data private?",a:"Your account information and planner data are protected. Do not share your password or account session."}
+];
+function setupFaq(){
+ let cat="all";
+ const render=()=>{const term=$("#faqSearch")?.value.trim().toLowerCase(),list=$("#faqList");if(!list)return;let shown=0;
+  list.innerHTML=FAQS.map(f=>{const ok=(cat=== "all"||f.cat===cat)&&(!term||(f.q+" "+f.a).toLowerCase().includes(term));if(!ok)return"";shown++;return`<div class="faq-item"><button type="button" class="faq-q" aria-expanded="false"><span>${esc(f.q)}</span><b>+</b></button><div class="faq-a"><p>${esc(f.a)}</p></div></div>`}).join("");
+  $("#faqEmpty").classList.toggle("show",shown===0);
+ };
+ render();
+ $("#faqSearch")?.addEventListener("input",render);
+ document.querySelectorAll(".faq-chip").forEach(b=>b.addEventListener("click",()=>{cat=b.dataset.fq;document.querySelectorAll(".faq-chip").forEach(x=>x.classList.toggle("on",x===b));render()}));
+ $("#faqList")?.addEventListener("click",e=>{const b=e.target.closest(".faq-q");if(!b)return;const open=b.getAttribute("aria-expanded")==="true";document.querySelectorAll(".faq-q").forEach(x=>x.setAttribute("aria-expanded","false"));b.setAttribute("aria-expanded",open?"false":"true")});
 }
 const err=m=>{$("#err").textContent=m};
 async function submitAuth(e){
@@ -251,7 +296,7 @@ function drawSettings(){
  const el=$("#settings");if(!el)return;
  const sup=canN(),native=sup&&Notification.permission=== "granted",on=!!st().alerts;
  const smsOn=!!st().sms;
- const smsLead=Number.isFinite(st().smsLead)?st().smsLead:st().lead;
+ const smsLead=Number.isFinite(st().smsLead)?st().smsLead:10;
  const leadChips=LEADS.map(([v,l])=>`<button class="chip" data-a="smslead" data-v="${v}" aria-pressed="${smsLead===v}" title="${l}">${LEAD_S[v]||l}</button>`).join("");
  el.innerHTML=`<div class="ph"><h2>Reminders and sync</h2></div>
  <div class="alr ${on?"live":""}">
@@ -372,13 +417,15 @@ document.addEventListener("click",async ev=>{
  const id=el.dataset.id,t=id&&D&&D.tasks.find(x=>x.id===id);
  switch(a){
   /* --- login screen buttons --- */
-  case"swap":mode=mode==="in"?"up":"in";showAuth();break;
+  case"signin":authView="login";showAuth();break;
+  case"faq":authView="faq";showAuth();break;
+  case"swap":mode=mode=== "in"?"up":"in";showAuth();break;
   case"show":{const i=$("#pw");i.type=i.type==="password"?"text":"password";el.textContent=i.type==="password"?"Show":"Hide";break}
   case"forgot":err("Password reset is handled by the server administrator. Contact the Studex administrator if you’ve forgotten your password.");break;
   /* --- header: theme, avatar menu, sign out --- */
   case"theme":{const r=document.documentElement,dark=r.dataset.theme!=="light";r.dataset.theme=dark?"light":"dark";try{localStorage.setItem(TK,r.dataset.theme)}catch(e){}break}
   case"avatar":{const u=ls.get(UK,{})[U]||{};showMenu(el,`<div>${esc(u.name||"")}<br>${esc(U)}</div><button data-a="out" class="dg">Sign out</button>`);break}
-  case"out":closeSys();$("#toasts").innerHTML="";try{await api.call("/logout","POST");}catch(e){}try{localStorage.removeItem(SK)}catch(e){}U=D=null;mode="in";showAuth();break;
+  case"out":closeSys();$("#toasts").innerHTML="";try{await api.call("/logout","POST");}catch(e){}try{localStorage.removeItem(SK)}catch(e){}U=D=null;mode="in";authView="faq";showAuth();break;
   /* --- System messages (bell) --- */
   case"bell":if(sysOpen)closeSys();else openSys(el);break;
   case"sysclear":D.sys=[];ls.set(DK(U),D);drawSys();drawBadge();break;
@@ -477,7 +524,7 @@ async function toggleAlerts(){
  if(p=== "granted"){try{new Notification("Studex alerts are on",{body:"You’ll be reminded while Studex is open."})}catch(e){}}else toast(location.protocol=== "file:"?"Alerts are on as in-app pop-ups. Open Studex from a web address for system notifications.":p=== "unsupported"?"Alerts are on as in-app pop-ups. Your browser doesn’t support system notifications.":"Alerts are on as in-app pop-ups. Allow notifications in browser site settings.","ok");save();drawNotifs();remindCheck();
 }
 function exportICS(){
- const S=st(),z=pad,f=ms=>{const d=new Date(ms);return d.getFullYear()+z(d.getMonth()+1)+z(d.getDate())+"T"+z(d.getHours())+z(d.getMinutes())+"00"};
+ const S=st(),z=pad,f=ms=>{const d=new Date(ms);return d.getFullYear()+z(d.getMonth()+1)+z(d.getDate())+"T"+z(d.getHours())+z(d.getMinutes())+":00"};
  const dd=ds=>ds.replace(/-/g,""),e=x=>String(x||"").replace(/\\/g,"\\\\").replace(/;/g,"\\;").replace(/,/g,"\\,").replace(/\r?\n/g,"\\n"),stamp=new Date().toISOString().replace(/[-:]|\.\d{3}/g,""),L=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Studex//Reminders//EN","CALSCALE:GREGORIAN"];
  const tasks=D.tasks.filter(t=>t.status!== "done");
  for(const t of tasks){const s=startMs(t),mins=[...new Set([S.lead,0])];L.push("BEGIN:VEVENT","UID:"+t.id+"@studex","DTSTAMP:"+stamp,"DTSTART:"+f(s),"DTEND:"+f(s+18e5),"SUMMARY:"+e(t.title));const desc=["Priority: "+pri(t)[0],t.notes].filter(Boolean).join("\n");if(desc)L.push("DESCRIPTION:"+e(desc));for(const m of mins)L.push("BEGIN:VALARM","ACTION:DISPLAY","DESCRIPTION:"+e(t.title),"TRIGGER:"+(m?"-PT"+m+"M":"PT0M"),"END:VALARM");L.push("END:VEVENT")}
@@ -499,7 +546,7 @@ async function gAuth(){if(!/^https?:$/.test(location.protocol)){gMsg("Google sig
 function gEvent(t){const s=startMs(t),tz=Intl.DateTimeFormat().resolvedOptions().timeZone,L=ms=>{const d=new Date(ms);return iso(d)+"T"+pad(d.getHours())+":"+pad(d.getMinutes())+":00"};return{summary:t.title,description:["Priority: "+pri(t)[0],t.notes].filter(Boolean).join("\n"),start:{dateTime:L(s),timeZone:tz},end:{dateTime:L(s+18e5),timeZone:tz},reminders:{useDefault:false,overrides:[...new Set([st().lead,0])].map(m=>({method:"popup",minutes:m}))}}}
 async function gApi(m,id,body){const r=await fetch("https://www.googleapis.com/calendar/v3/calendars/primary/events"+(id?"/"+id:""),{method:m,headers:{Authorization:"Bearer "+G.tok,"Content-Type":"application/json"},body:body?JSON.stringify(body):undefined});if(r.status===401){G.tok=null;throw new Error("auth")}return r}
 const gGone=r=>r.ok||r.status===404||r.status===410;
-async function gSync(manual){if(G.busy||!D)return;if(!gOK()){if(!manual||!(await gAuth()))return}G.busy=true;let n=0,bad=0;try{for(const t of D.tasks){const g=gid(t.id);if(t.status=== "done"){if(t.gs&&gGone(await gApi("DELETE",g))){t.gs=false;t.gh="";n++}continue}const b=gEvent(t),h=JSON.stringify(b);if(t.gs&&t.gh===h)continue;let r=await gApi("PUT",g,{...b,id:g,status:"confirmed"});if(r.status===404)r=await gApi("POST","",{...b,id:g});if(r.ok){t.gs=true;t.gh=h;n++}else bad++}for(const id of(D.gdel||[]).slice())if(gGone(await gApi("DELETE",gid(id)))){D.gdel=D.gdel.filter(x=>x!==id);n++}else bad++}catch(e){bad++;if(e.message=== "auth")toast("Google session expired. Click Sync now to reconnect.","err");else toast("Google Calendar sync failed. Check your connection.","err")}if(manual||bad)toast(`Google Calendar: ${n} change${n===1?"":"s"} synced${bad?`, ${bad} failed`:""}.`,bad?"err":"ok");save();G.busy=false;drawNotifs()}
+async function gSync(manual){if(G.busy||!gOK()){if(!manual||!(await gAuth()))return}G.busy=true;let n=0,bad=0;try{for(const t of D.tasks){const g=gid(t.id);if(t.status=== "done"){if(t.gs&&gGone(await gApi("DELETE",g))){t.gs=false;t.gh="";n++}continue}const b=gEvent(t),h=JSON.stringify(b);if(t.gs&&t.gh===h)continue;let r=await gApi("PUT",g,{...b,id:g,status:"confirmed"});if(r.status===404)r=await gApi("POST","",{...b,id:g});if(r.ok){t.gs=true;t.gh=h;n++}else bad++}for(const id of(D.gdel||[]).slice())if(gGone(await gApi("DELETE",gid(id)))){D.gdel=D.gdel.filter(x=>x!==id);n++}else bad++}catch(e){bad++;if(e.message=== "auth")toast("Google session expired. Click Sync now to reconnect.","err");else toast("Google Calendar sync failed. Check your connection.","err")}if(manual||bad)toast(`Google Calendar: ${n} change${n===1?"":"s"} synced${bad?`, ${bad} failed`:""}.`,bad?"err":"ok");save();G.busy=false;drawNotifs()}
 let gT;function gSchedule(){if(G.busy||!gOK())return;clearTimeout(gT);gT=setTimeout(()=>gSync(false),1500)}
 function gOut(){try{if(G.tok&&window.google)google.accounts.oauth2.revoke(G.tok)}catch(e){}G.tok=null;ls.set(GK,"");D.tasks.forEach(t=>{t.gs=false;t.gh=""});D.gdel=[];save();toast("Disconnected from Google Calendar. Events already created stay in your calendar.");drawNotifs()}
 
