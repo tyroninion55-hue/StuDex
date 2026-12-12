@@ -335,18 +335,4 @@ dialog::backdrop{background:#000a;backdrop-filter:blur(4px)}
 .td-close{background:var(--p2);color:var(--ink);border:1px solid var(--line)}
 .td-primary{background:linear-gradient(180deg,#FF8230,#FF6A13);color:var(--onor);box-shadow:0 8px 18px #ff6a1344}
 @media(max-width:600px){.td-tags{flex-wrap:wrap}.td-tags span{font-size:14px}.td-grid{gap:8px}.td-grid>div,.td-notes{padding:14px}.td-grid b{font-size:16px}.td-actions{grid-template-columns:1fr 1fr}.td-primary{grid-column:1/-1}.td-actions button{min-height:52px}}
-/* ---- FAQ authentication landing ---- */
-.faqv{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:48px clamp(24px,8vw,72px);background:var(--bg)}
-.faq-wrap{width:min(680px,100%)}
-.faq-wrap h2{font-size:28px;margin:0;font-weight:800}
-.faq-sub{color:var(--mut);margin:6px 0 22px}
-.faq-search{margin-bottom:14px}.faq-search input{width:100%;background:var(--p2);border:1px solid var(--line);border-radius:10px;padding:15px 16px;font-size:15px}
-.faq-chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
-.faq-chip{border:1px solid var(--line);border-radius:999px;padding:8px 14px;color:var(--mut);font-size:13px;font-weight:600}.faq-chip.on{background:var(--or);border-color:var(--or);color:var(--onor)}
-.faq-item{border-bottom:1px solid var(--line)}
-.faq-q{width:100%;min-height:58px;display:flex;align-items:center;justify-content:space-between;gap:16px;text-align:left;font-size:16px;font-weight:600}.faq-q b{font-size:20px;transition:transform .2s}.faq-q[aria-expanded="true"]{color:var(--or)}.faq-q[aria-expanded="true"] b{transform:rotate(45deg)}
-.faq-a{display:grid;grid-template-rows:0fr;transition:grid-template-rows .25s}.faq-q[aria-expanded="true"]+.faq-a{grid-template-rows:1fr}.faq-a p{overflow:hidden;margin:0;color:var(--mut);line-height:1.65;padding:0 4px 0}.faq-q[aria-expanded="true"]+.faq-a p{padding-bottom:18px}
-.faq-empty{display:none;color:var(--mut);padding:20px 0}.faq-empty.show{display:block}
-.faq-cta{margin-top:28px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;background:var(--p2);border:1px solid var(--line);border-radius:14px;padding:18px}.faq-cta strong{display:block}.faq-cta span{display:block;color:var(--mut);font-size:13px;margin-top:2px}
-.faq-go{border-radius:8px;background:var(--or);color:var(--onor);padding:12px 18px;font-weight:800}
 
