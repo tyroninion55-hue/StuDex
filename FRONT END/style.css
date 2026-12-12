@@ -314,3 +314,25 @@ dialog::backdrop{background:#000a;backdrop-filter:blur(4px)}
 .slots::-webkit-scrollbar-thumb,.nlist::-webkit-scrollbar-thumb,.spl::-webkit-scrollbar-thumb{background:var(--line);border-radius:3px}
 .slots,.nlist,.spl{scrollbar-width:thin;scrollbar-color:var(--line) transparent}
 
+/* ---- Read-only task details dialog ---- */
+#df:has(.td-head){display:block}
+.td-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+.td-head h3{font-size:18px;margin:0;font-weight:800}
+.td-title{font-size:clamp(28px,5vw,40px);line-height:1.05;font-weight:900;letter-spacing:-.03em;margin:0 0 18px;text-transform:none}
+.td-tags{display:flex;align-items:center;gap:10px;margin-bottom:28px}
+.td-tags span{display:inline-flex;align-items:center;gap:8px;border-radius:999px;padding:8px 16px;background:var(--p2);font-size:16px;font-weight:700}
+.td-priority i,.td-status i{width:9px;height:9px;border-radius:50%;display:inline-block}
+.td-status i{background:var(--ok)}
+.td-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:22px}
+.td-grid>div,.td-notes{background:var(--p2);border:1px solid var(--line);border-radius:12px;padding:18px 18px 16px}
+.td-grid small,.td-notes small{display:block;color:var(--mut);font-size:14px;font-weight:600;margin-bottom:3px}
+.td-grid b{display:block;font-size:20px;line-height:1.2}
+.td-notes{min-height:88px;margin-bottom:24px}
+.td-notes p{margin:6px 0 0;color:var(--mut);font-size:16px}
+.td-actions{display:grid;grid-template-columns:1fr 1fr 1.25fr;gap:10px}
+.td-actions button{min-height:58px;border-radius:10px;font-weight:800;font-size:16px}
+.td-delete{background:var(--p2);color:#F25C5C;border:1px solid var(--line)}
+.td-close{background:var(--p2);color:var(--ink);border:1px solid var(--line)}
+.td-primary{background:linear-gradient(180deg,#FF8230,#FF6A13);color:var(--onor);box-shadow:0 8px 18px #ff6a1344}
+@media(max-width:600px){.td-tags{flex-wrap:wrap}.td-tags span{font-size:14px}.td-grid{gap:8px}.td-grid>div,.td-notes{padding:14px}.td-grid b{font-size:16px}.td-actions{grid-template-columns:1fr 1fr}.td-primary{grid-column:1/-1}.td-actions button{min-height:52px}}
+

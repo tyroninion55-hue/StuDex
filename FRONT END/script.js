@@ -17,7 +17,7 @@ async function syncSave(){
  if(saveBusy){saveQueued=true;return}
  saveBusy=true;
  try{const r=await api.call("/data","PUT",{data:D,version:serverVersion});serverVersion=r.version||serverVersion}
- catch(e){if(e.status===409){try{const r=await api.call("/data");const server=r.data||{tasks:[],entries:[],notifs:[]};const local=D||{tasks:[],entries:[],notifs:[]};const merge=(a,b)=>[...a,...b.filter(x=>!a.some(y=>y.id===x.id))];D={...server,tasks:merge(local.tasks||[],server.tasks||[]),entries:merge(local.entries||[],server.entries||[]),notifs:merge(local.notifs||[],server.notifs||[]),set:Object.assign({},server.set||{},local.set||{})};serverVersion=r.version||0;ls.set(DK(U),D);draw();await syncSave()}catch(_){} }}
+ catch(e){if(e.status===409){try{const r=await api.call("/data");const server=r.data||{tasks:[],entries:[],notifs:[]};const local=D||{tasks:[],entries:[],notifs:[]};const merge=(a,b)=>[...a,...b.filter(x=>!a.some(y=>y.id===x.id))];D={...server,tasks:merge(local.tasks||[],server.tasks||[]),entries:merge(local.entries||[],server.entries||[]),notifs:merge(local.notifs||[],server.notifs||[])};serverVersion=r.version||0;ls.set(DK(U),D);draw();await syncSave()}catch(_){} }}
  finally{saveBusy=false;if(saveQueued){saveQueued=false;syncSave()}}
 }
 const $=s=>document.querySelector(s),root=$("#root"),dlg=$("#dlg"),df=$("#df"),menu=$("#menu");
@@ -174,7 +174,7 @@ const pri=t=>PRI[t.priority]||PRI.med;
 const priTag=t=>`<span class="pr" style="--c:${pri(t)[1]}"><i></i>${pri(t)[0]}</span>`;
 function taskHTML(t){
  return`<div class="task ${t.status}"><div class="tt"><b>${esc(t.title)}</b><small>${ft(t.time)} · ${priTag(t)}${t.status==="ongoing"?" · Ongoing":""}</small></div>
- <button class="vd" data-a="edit" data-id="${t.id}">View Details</button><button class="kb" data-a="menu" data-id="${t.id}" aria-label="Actions for ${esc(t.title)}">⋮</button></div>`;
+ <button class="vd" data-a="viewtask" data-id="${t.id}">View Details</button><button class="kb" data-a="menu" data-id="${t.id}" aria-label="Actions for ${esc(t.title)}">⋮</button></div>`;
 }
 let lastSlotDay=null,lastSlotTop=0;
 function scrollSlots(hrs){
@@ -293,26 +293,42 @@ function drawCal(){
 /* ========== 11. DIALOGS (add / edit task and entry) ========== */
 /* openTask = task form | openEntry = notes / assignment form */
 function openTask(id,pre={}){
- const t=id?D.tasks.find(x=>x.id===id):{title:"",priority:"med",date:sel,time:"09:00",status:"todo",notes:"",...pre};
- df.dataset.k="task";df.dataset.id=id||"";
- df.innerHTML=`<h3>${id?"Task details":"New task"}</h3>
+ if(id){openTaskView(id);return}
+ const t={title:"",priority:"med",date:sel,time:"09:00",status:"todo",notes:"",...pre};
+ df.dataset.k="task";df.dataset.id="";
+ df.innerHTML=`<h3>New task</h3>
+ <label>Title<input name="title" required value=""></label>
+ <div class="two"><label>Priority<select name="priority">${Object.entries(PRI).map(([v,[l]])=>`<option value="${v}" ${v===t.priority?"selected":""}>${l}</option>`).join("")}</select></label>
+ <label>Status<select name="status">${[["todo","To do"],["ongoing","Ongoing"],["done","Done"]].map(([v,l])=>`<option value="${v}" ${t.status===v?"selected":""}>${l}</option>`).join("")}</select></label></div>
+ <div class="two"><label>Date<input type="date" name="date" required value="${t.date}"></label><label>Time<input type="time" name="time" required value="${t.time}"></label></div>
+ <label>Notes<textarea name="notes" rows="3"></textarea></label>
+ <div class="acts"><button type="button" class="g" data-a="close">Cancel</button><button type="button" class="p" id="save-dialog-item">Save</button></div>`;
+ dlg.showModal();
+ $("#save-dialog-item")?.addEventListener("click",saveDialog);
+}
+function openTaskView(id){
+ const t=D.tasks.find(x=>x.id===id);if(!t)return;
+ const [priLabel,priColor]=pri(t),statusLabel=t.status=== "done"?"Done":t.status=== "ongoing"?"Ongoing":"To do";
+ const d=pd(t.date),dateLabel=d.toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"});
+ df.dataset.k="task-view";df.dataset.id=id;
+ df.innerHTML=`<div class="td-head"><h3>Task details</h3></div>
+ <div class="td-title">${esc(t.title)}</div>
+ <div class="td-tags"><span class="td-priority"><i style="background:${priColor}"></i>${priLabel} priority</span><span class="td-status"><i></i>${statusLabel}</span></div>
+ <div class="td-grid"><div><small>Date</small><b>${esc(dateLabel)}</b></div><div><small>Time</small><b>${esc(ft(t.time))}</b></div></div>
+ <div class="td-notes"><small>Notes</small><p>${t.notes?esc(t.notes):"No notes for this task"}</p></div>
+ <div class="td-actions"><button type="button" class="td-delete" data-a="deltask" data-id="${id}">Delete task</button><button type="button" class="td-close" data-a="close">Close</button><button type="button" class="td-primary" data-a="toggle-view" data-id="${id}">${t.status=== "done"?"Mark as to do":"Mark as done"}</button></div>`;
+ dlg.showModal();
+}
+function openTaskEdit(id){
+ const t=id?D.tasks.find(x=>x.id===id):null;if(!t)return;
+ df.dataset.k="task";df.dataset.id=id;
+ df.innerHTML=`<h3>Edit task</h3>
  <label>Title<input name="title" required value="${esc(t.title)}"></label>
  <div class="two"><label>Priority<select name="priority">${Object.entries(PRI).map(([v,[l]])=>`<option value="${v}" ${(t.priority||"med")===v?"selected":""}>${l}</option>`).join("")}</select></label>
  <label>Status<select name="status">${[["todo","To do"],["ongoing","Ongoing"],["done","Done"]].map(([v,l])=>`<option value="${v}" ${t.status===v?"selected":""}>${l}</option>`).join("")}</select></label></div>
  <div class="two"><label>Date<input type="date" name="date" required value="${t.date}"></label><label>Time<input type="time" name="time" required value="${t.time}"></label></div>
  <label>Notes<textarea name="notes" rows="3">${esc(t.notes)}</textarea></label>
- <div class="acts">${id?`<button type="button" class="x" data-a="deltask" data-id="${id}">Delete</button>`:""}<button type="button" class="g" data-a="close">Cancel</button><button type="button" class="p" id="save-dialog-item">Save</button></div>`;
- dlg.showModal();
- $("#save-dialog-item")?.addEventListener("click",saveDialog);
-}
-function openEntry(id){
- const e=id?D.entries.find(x=>x.id===id):{title:"",text:"",date:sel};
- df.dataset.k="entry";df.dataset.id=id||"";
- df.innerHTML=`<h3>${id?"Edit entry":"New entry"}</h3>
- <label>Title<input name="title" required value="${esc(e.title)}" placeholder="Note or assignment"></label>
- <label>Date<input type="date" name="date" required value="${e.date}"></label>
- <label>Details<textarea name="text" rows="3">${esc(e.text)}</textarea></label>
- <div class="acts">${id?`<button type="button" class="x" data-a="delent" data-id="${id}">Delete</button>`:""}<button type="button" class="g" data-a="close">Cancel</button><button type="button" class="p" id="save-dialog-item">Save</button></div>`;
+ <div class="acts"><button type="button" class="x" data-a="deltask" data-id="${id}">Delete</button><button type="button" class="g" data-a="close">Cancel</button><button type="button" class="p" id="save-dialog-item">Save</button></div>`;
  dlg.showModal();
  $("#save-dialog-item")?.addEventListener("click",saveDialog);
 }
@@ -368,9 +384,10 @@ document.addEventListener("click",async ev=>{
   case"sysclear":D.sys=[];ls.set(DK(U),D);drawSys();drawBadge();break;
   /* --- task actions: add, edit, menu, done, ongoing, delete --- */
   case"add":openTask(null,el.dataset.t?{time:el.dataset.t}:{});break;
-  case"edit":openTask(id);break;
+  case"edit":openTaskEdit(id);break;
+  case"viewtask":openTaskView(id);break;
+  case"toggle-view":if(t){if(t.status!=="done")notify(`You completed “${t.title}”. Nice work.`);t.status=t.status=== "done"?"todo":"done";save();dlg.close();draw()}break;
   case"close":dlg.close();break;
-  case"saveitem":saveDialog();break;
   case"menu":showMenu(el,`<button data-a="toggle" data-id="${id}">${t.status==="done"?"Mark as to do":"Mark as done"}</button>${t.status==="ongoing"?"":`<button data-a="ongo" data-id="${id}">Mark ongoing</button>`}<button data-a="edit" data-id="${id}">Edit</button><button data-a="deltask" data-id="${id}" class="dg">Delete</button>`);break;
   case"toggle":if(t.status!=="done")notify(`You completed “${t.title}”. Nice work.`);t.status=t.status==="done"?"todo":"done";save();draw();break;
   case"ongo":t.status="ongoing";save();draw();break;
